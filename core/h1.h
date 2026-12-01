@@ -30,6 +30,19 @@ void h1_midi(uint8_t status, uint8_t d1, uint8_t d2);   /* MIDI in: notes with t
  * turn, and CC 123 on a hush. Never what came in over MIDI. The notes are sent from inside h1_render, the
  * knobs from h1_encoder (the main loop): fn must be safe from both. NULL: nothing is sent (the default). */
 void h1_midi_out(void (*fn)(uint8_t status, uint8_t d1, uint8_t d2));
+/* MIDI in with how long ago it landed (a port that knows: plat_midi_in_t24), so an incoming clock can be followed to
+ * the millisecond. Notes and controllers are taken as this fork's MIDI IN page says; h1_midi is this at age 0. */
+void h1_midi_at(uint8_t status, uint8_t d1, uint8_t d2, uint32_t age_us);
+/* this fork's MIDI OUT page's THRU: 1 when an incoming clock, Start, Continue or Stop is to be passed on (the port sends it on
+ * to its other links, never back where it came from) */
+int h1_midi_thru(void);
+/* MIDI clock pulses sent from the port's timer, each when it is due, instead of from the render, which runs ahead in
+ * bursts (a pulse from it leaves up to a buffer early or late). A port with a timer: h1_clock_timer(1) once, then
+ * h1_render_time(now) just before each h1_render (now: its 24 MHz clock, the buffer's first frame), and
+ * h1_clock_tick(now) from the timer, every millisecond or so (an interrupt: it calls h1_midi_out's function). */
+void h1_clock_timer(int on);
+void h1_render_time(uint32_t now24);
+void h1_clock_tick(uint32_t now24);
 void h1_master(int level);                       /* where the volume knob stands, 0..1000, every frame. The
                                                   * core shows it (a ring while it turns) and, with EDIT held,
                                                   * takes it as the volume of the instrument in hand */

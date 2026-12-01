@@ -181,8 +181,13 @@ At the end of the mix a limiter with one control block of look-ahead keeps every
 (`lim_block`): six keys at once on most instruments came to two to five times that, and the soft clip
 that follows used to bend every peak. Under 0.7 it does nothing.
 
-MIDI out (`h1_midi_out`): what the keys, the arpeggiator and the sequencer play, on channel 1, and
-CC 20-23 as the home knobs turn. Never a note or a CC 123 that came in over MIDI, so a computer that
+MIDI out (`h1_midi_out`): what the keys, the arpeggiator and the sequencer play, on the MIDI page's CHAN
+(`eng_mout3`), and CC 20-23 as the home knobs turn (`eng_midi_cc`). In dougjberman's fork, MIDI OUT's SEND filters
+the notes (`mout`'s source: `MO_LIVE` for the keys and the arpeggiator, `MO_SEQ` for the loop's and the steps'
+playback; `route` takes `R_SEQ` for the sequencer's notes that go through it) and its CC the knobs; its CLOCK is
+`clock_tick` in the render, after the sequencers, which works out the frame each pulse falls on and queues it for
+the port's 1 kHz tick (`h1_clock_tick`), with +START Start and Stop as `transport_running` changes. The fork's
+settings are `H1State.fork`, after h1's own version 9 (`H1_VERSION_9_SIZE`). Never a note or a CC 123 that came in over MIDI, so a computer that
 echoes its input does not loop. A note-on or a knob goes out only while the USB queue has room to spare
 (app.c), so a full queue never leaves a note-off out. The device sends it over USB; the FM-1's TRS jack is an input only.
 

@@ -8,7 +8,13 @@
 #define NVOICE 8
 #define NSTEP 64                 /* the step sequencer's pattern, at most */
 #define NSNOTE 8                 /* notes a step holds, at most */
+/* (dougjberman's fork) -DH1_NO_PLUNK=1 builds h1 without PLUNK, should the flash need its room (the recorded kits are
+ * its largest part). PLUNK is the last instrument, so no other moves. tests/run_tests.sh builds it so once. */
+#if defined(H1_NO_PLUNK) && H1_NO_PLUNK
+#define NINST 15
+#else
 #define NINST 16
+#endif
 #define NALGO 9                  /* algorithms an instrument may have: eight each, and LAVA a ninth (HOOVER) */
 #define NLAYER 16                /* recorded layers, each with its own settings */
 #define NLEV 2048                /* the loop's events, a note-on and a note-off a note, across every layer */
@@ -149,14 +155,19 @@ typedef struct H1State {
     InstParams ip[NSLOT];        /* (NSLOT: room for instruments to come, see H1_VERSION) */
     uint8_t ink[NSLOT][3];
     uint8_t ninst;               /* the instruments it was saved with */
-    uint8_t rsv[4];
+    uint8_t rsv[4];              /* the MIDI, SETUP and PLAY pages' settings, packed (opt_pack) */
     uint8_t steps[NSTEP][NSNOTE];       /* the step pattern: up to eight notes a step, note + 1, 0 = none */
     uint8_t step_part[NSTEP][NSNOTE];   /* the part each of those notes was played on (PART), 0 = none kept */
     uint8_t knob[NSLOT][NALGO][4];      /* 0..100: the four live modulations of the home screen, each algorithm its own */
     uint8_t step_vel[NSTEP][NSNOTE];    /* each step note's velocity, 0 = 127 (version 8) */
     uint8_t step_lay[NSTEP][NSNOTE];    /* each step note's layer, 0 = none (it follows its part as it is now) */
     Layer layer[NLAYER];
+    uint8_t pad9[3];             /* (the padding h1's own version 9 ends with: its last bytes, saved as zero) */
+    uint8_t fork[8];             /* (dougjberman's fork) the MIDI OUT and MIDI IN pages, one setting a byte (FK_*), 0 as
+                                  * h1 is without them. After all of h1's own: h1's version 9 is H1_VERSION_9_SIZE bytes,
+                                  * and one is taken as it is with these at 0 (h1_state_load). */
 } H1State;
+#define H1_VERSION_9_SIZE ((uint32_t)offsetof(H1State, fork))
 
 /* the four home knobs of an instrument's algorithm, and of the algorithm it is on */
 #define KNOBS(inst, algo) (st.knob[inst][(uint32_t)(algo) < NALGO ? (uint32_t)(algo) : 0u])
@@ -251,7 +262,7 @@ extern const InstDef *const insts[NINST];
 static inline int part_ok(uint32_t p) { return PART_SOME(p) && PART_ALGO(p) < NALGOS(PART_INST(p)); }
 
 /* ---- settings pages ------------------------------------------------------------------- */
-enum { PG_HOME, PG_FX, PG_KEYS, PG_ENV, PG_LFO, PG_GLO, PG_ARP, PG_SEQ, PG_MIDI, PG_SETUP, PG_PLAY, NPAGE };
+enum { PG_HOME, PG_FX, PG_KEYS, PG_ENV, PG_LFO, PG_GLO, PG_ARP, PG_SEQ, PG_MIDI, PG_MOUT, PG_MIN, PG_SETUP, PG_PLAY, NPAGE };
 #define PG_BUTTONS PG_MIDI       /* the pages from here on have no button: SELECT goes on to them from SEQ */
 
 /* The MIDI and SETUP pages' settings (0.3.1): each 0 as it was before them. Saved packed in H1State.rsv, so
@@ -264,6 +275,17 @@ extern uint8_t opt[NOPT];
 void opt_unpack(void);
 void opt_pack(void);
 #define EGGS_ON (!opt[OPT_EGGS])
+
+/* (dougjberman's fork) The MIDI OUT and MIDI IN pages, after MIDI: st.fork[FK_*], each 0 as h1 is without them.
+ * MIDI OUT: SEND what goes out (MS_*), CC the knobs out as CC 20-23 (0 on, 1 off), CLOCK MIDI clock out (MC_*),
+ * THRU an incoming clock, Start, Continue and Stop passed on (app.c).
+ * MIDI IN: CLOCK follow an incoming clock, START follow its Start, Stop and Continue, NOTES the channel notes and
+ * controllers are taken on (MN_*), CC controllers taken (0 on, 1 off; never a hush, CC 120 and 123). */
+enum { FK_SEND, FK_CCOUT, FK_CLOCK, FK_THRU, FK_FOLLOW, FK_START, FK_NOTES, FK_CCIN, NFK };
+enum { MS_ALL, MS_LIVE, MS_OFF };
+enum { MC_OFF, MC_CLOCK, MC_START };
+enum { MN_CHAN, MN_ALL, MN_CH1, MN_OFF = MN_CH1 + 16 };   /* NOTES: as MIDI's CHAN, every channel, 1..16, none */
+#define FK(k) (st.fork[FK_##k])
 enum { PK_PCT, PK_ENUM, PK_INT };
 
 typedef struct ParamDef {
@@ -292,7 +314,9 @@ enum { EV_NOTE_ON = 1, EV_NOTE_OFF, EV_PANIC, EV_INST, EV_UNLATCH, EV_REC, EV_PL
        EV_SEQ_MODE,              /* loop <-> step: stop whichever was running */
        EV_CUE,                   /* a: one of the cues below */
        EV_SUSTAIN,               /* MIDI's sustain pedal: a = 1 down, 0 up */
-       EV_CLEAR_LAY };           /* a = 1..NLAYER: what that layer holds, and the layer */
+       EV_CLEAR_LAY,             /* a = 1..NLAYER: what that layer holds, and the layer */
+       EV_EXT };                 /* MIDI clock and transport in (eng_ext_post): a = EXT_*, bits 16..31 its age, 8 us */
+enum { EXT_CLOCK = 1, EXT_START, EXT_CONT, EXT_STOP };
 enum { LOOP_EMPTY, LOOP_IDLE, LOOP_ARMED, LOOP_REC, LOOP_PLAY, LOOP_DUB };
 enum { SEQ_LOOP, SEQ_STEP };
 enum { CLICK_REC, CLICK_ON, CLICK_OFF };       /* the metronome: while recording, always, never */
@@ -336,6 +360,12 @@ void eng_post_note(int on, int note, int vel, int from_midi);   /* a note, with 
                                                   * came in over MIDI (then it is not sent out again) */
 /* MIDI out (h1_midi_out): the engine calls it from inside the render, the UI from the main loop */
 extern void (*eng_midi_fn)(uint8_t status, uint8_t d1, uint8_t d2);
+void eng_midi_cc(uint8_t cc, uint8_t v);         /* a knob's CC out on MIDI's channel, unless MIDI OUT's SEND or CC is off */
+void eng_ext_post(int what, uint32_t age_us);    /* main loop: a clock (EXT_CLOCK) or Start, Continue, Stop came in age_us ago */
+f32 eng_ext_bpm(void);                           /* main loop: the tempo followed from an incoming clock, 0 while none */
+void eng_clock_timer(int on);                    /* h1_clock_timer */
+void eng_render_time(uint32_t now24);            /* h1_render_time */
+void eng_clock_tick(uint32_t now24);             /* h1_clock_tick */
 /* the loop, saved apart from the state (h1_loop): main loop */
 const uint8_t *eng_loop_blob(uint32_t *size);    /* the loop as saved, in place (h1_loop) */
 int eng_loop_load(const uint8_t *b, uint32_t n);

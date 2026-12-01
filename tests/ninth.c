@@ -203,7 +203,7 @@ int main(void)
     to(11, 4);
     h1_midi(0xB0, 22, 0);
     memcpy(blob, h1_state(&size), size);
-    CHECK(size == 3344u, "a version 9 state is 3344 bytes");
+    CHECK(size == 3344u + NFK, "a version 9 state is 3344 bytes (and this fork's after them)");
     ((H1State *)(void *)blob)->ninst = 12;
     h1_init(44100);
     CHECK(h1_state_load(blob, size) == 0, "it loads");

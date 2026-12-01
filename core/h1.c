@@ -112,7 +112,7 @@ typedef char v4_is_664_bytes[H1_VERSION_4_SIZE == 664u ? 1 : -1];   /* what the 
 typedef char v5_is_920_bytes[H1_VERSION_5_SIZE == 920u ? 1 : -1];   /* must not move with the layout */
 typedef char v6_is_1880_bytes[H1_VERSION_6_SIZE == 1880u ? 1 : -1];
 typedef char v8_is_3160_bytes[H1_VERSION_8_SIZE == 3160u ? 1 : -1];
-typedef char v9_is_3344_bytes[sizeof(H1State) == 3344u ? 1 : -1];
+typedef char v9_is_3344_bytes[H1_VERSION_9_SIZE == 3344u ? 1 : -1];   /* (h1's own; this fork's adds fork[]) */
 typedef char old_head_is_the_same[offsetof(H1Old, ip) == offsetof(H1State, ip) ? 1 : -1];
 typedef char the_slots_hold_the_instruments[NINST <= NSLOT && NSLOT * NALGO < 255 ? 1 : -1];
 typedef char meta_holds_the_layers[H1_META_N == 6 + 3 * NLAYER ? 1 : -1];
@@ -165,6 +165,27 @@ SMALL static void song_tidy(void)
     if (!songp.n) songp.on = 0;
 }
 
+/* (dougjberman's fork) A state from this fork on 0.3.0 kept the MIDI page in rsv[0..3] (the out channel 0..15, SEND,
+ * CLOCK, Bluetooth) and the MIDI IN page in seq[7] (bit 0 CLOCK, 1 START, 2 THRU, 3..7 NOTES: 0 all, 1..16, 17 none),
+ * where h1 now keeps the MIDI, SETUP and PLAY pages and the song. Told from h1's own by what h1 never saves there:
+ * rsv[3] is 0 before 0.4.0 and 4 or more from it, rsv[2] 0 before 0.4.0, and seq[7] always 0. Its settings go to
+ * fork[], its channel to MIDI's CHAN (which now takes notes in on it too; NOTES keeps what it took). */
+SMALL static void fork_from_030(void)
+{
+    uint8_t *r = st.rsv, in = st.seq[7], notes = (uint8_t)(in >> 3);
+    if (r[3] > 1u || r[2] > 2u || r[1] > 2u || r[0] > 15u || !(r[3] | r[2] | in))
+        return;
+    st.fork[FK_SEND] = r[1];
+    st.fork[FK_CLOCK] = r[2];
+    st.fork[FK_FOLLOW] = in & 1u;
+    st.fork[FK_START] = in >> 1 & 1u;
+    st.fork[FK_THRU] = in >> 2 & 1u;
+    st.fork[FK_NOTES] = (uint8_t)(!notes ? MN_ALL : notes > 16u ? MN_OFF : MN_CH1 + notes - 1u);
+    r[0] = (uint8_t)(r[0] + 1u);
+    r[1] = r[2] = r[3] = 0;
+    st.seq[7] = 0;
+}
+
 SMALL int h1_state_load(const void *blob, uint32_t size)
 {
     const uint8_t *b = (const uint8_t *)blob;
@@ -173,7 +194,7 @@ SMALL int h1_state_load(const void *blob, uint32_t size)
     int i, j, pg, a, had;
     if (!blob)
         return -1;
-    was = size == sizeof st ? H1_VERSION : size == H1_VERSION_8_SIZE ? 8u : size == H1_VERSION_6_SIZE ? 6u
+    was = size == sizeof st || size == H1_VERSION_9_SIZE ? H1_VERSION : size == H1_VERSION_8_SIZE ? 8u : size == H1_VERSION_6_SIZE ? 6u
         : size == H1_VERSION_5_SIZE ? 5u : size == H1_VERSION_4_SIZE ? 4u : 0u;
     if (!was)
         return -1;
@@ -182,7 +203,11 @@ SMALL int h1_state_load(const void *blob, uint32_t size)
     if (magic != H1_MAGIC || b[offsetof(H1State, version)] != was)
         return -1;                               /* (refused: nothing has been touched) */
     if (was == H1_VERSION) {
-        bytes(d, b, (uint32_t)sizeof st);
+        for (n = 0; n < NFK; n++)
+            st.fork[n] = 0;
+        bytes(d, b, size);                       /* (h1's own version 9 has no fork[]: its settings as h1 is without them) */
+        if (size == H1_VERSION_9_SIZE)
+            fork_from_030();
         had = st.ninst < NINST ? st.ninst : NINST;
     } else {
         /* An older state, of fourteen instruments of eight algorithms: each of its tables goes to the start
@@ -405,3 +430,6 @@ int h1_loop_quiet(void) { return eng_loop_quiet(); }
 int h1_loop_dirty(void) { return (eng_loop_gen() != loop_saved_gen || song_hash() != song_saved) && !eng_loop_taking(); }
 void h1_loop_saved(void) { loop_saved_gen = loop_given_gen; song_saved = song_given; }
 void h1_midi_out(void (*fn)(uint8_t status, uint8_t d1, uint8_t d2)) { eng_midi_fn = fn; }
+void h1_clock_timer(int on) { eng_clock_timer(on); }
+void h1_render_time(uint32_t now24) { eng_render_time(now24); }
+void h1_clock_tick(uint32_t now24) { eng_clock_tick(now24); }

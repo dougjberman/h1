@@ -31,7 +31,8 @@ static const char *const O_SHAPE[] = {"SINE", "TRI", "RAMP", "SQR", "STEP", "DRI
 static const char *const O_TARGET[] = {"PITCH", "K1", "K2", "K3", "K4", "LEVEL", "PAN"};
 static const char *const O_TIME[] = {"1/32", "1/16", "1/8T", "1/8", "3/16", "1/4", "3/8", "1/2"};
 static const char *const O_ROOT[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static const char *const O_SCALE[] = {"CHROM", "MAJOR", "MINOR", "PENTA", "MPENT", "BLUES", "DORIAN", "WHOLE"};
+static const char *const O_SCALE[] = {"CHROM", "MAJOR", "MINOR", "PENTA", "MPENT", "BLUES", "DORIAN", "WHOLE",
+                                      "MIXO", "LYDIAN", "PHRYG", "LOCRIA", "ARABIC", "HARMIN", "MELMIN", "HIRAJ"};   /* synth.c SCALE_MASK */
 static const char *const O_ONOFF[] = {"OFF", "ON"};
 static const char *const O_BARS[] = {"1", "2", "4", "8", "16", "32", "64", "128"};
 static const char *const O_QUANT[] = {"FREE", "1/16", "1/8"};
@@ -48,13 +49,19 @@ static const char *const O_LEDS[] = {"PLAYED", "SEQ", "SCALE"};
 static const char *const O_FXALL[] = {"EACH", "ALL"};
 static const char *const O_MAXVOL[] = {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%"};
 static const char *const O_KEYVEL[] = {"127", "112", "96", "80", "64", "48", "32"};
+/* (dougjberman's fork) MIDI OUT and MIDI IN */
+static const char *const O_SEND[] = {"ALL", "LIVE", "OFF"};          /* MS_* */
+static const char *const O_CLOCK[] = {"OFF", "ON", "+START"};        /* MC_* */
+static const char *const O_FOLLOW[] = {"OFF", "FOLLOW"};
+static const char *const O_NOTES_IN[] = {"CHAN", "ALL", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                         "14", "15", "16", "OFF"};   /* MN_* */
 
 /* in the order of the buttons that open them, reading the panel's two rows left to right */
 const PageDef pages[NPAGE] = {
     {"HOME", {{0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}}},
     {"FX", {{"ECHO", PK_PCT, 100, 0, 0, 0}, {"TIME", PK_ENUM, 7, 0, 0, O_TIME},
             {"SPACE", PK_PCT, 100, 0, 0, 0}, {"TONE", PK_PCT, 100, 0, -50, 0}}},
-    {"KEYS", {{"ROOT", PK_ENUM, 11, 0, 0, O_ROOT}, {"SCALE", PK_ENUM, 7, 0, 0, O_SCALE},
+    {"KEYS", {{"ROOT", PK_ENUM, 11, 0, 0, O_ROOT}, {"SCALE", PK_ENUM, 15, 0, 0, O_SCALE},
               {"GLIDE", PK_PCT, 100, 0, 0, 0}, {"HOLD", PK_ENUM, 2, 0, 0, O_HOLD}}},
     {"ENV", {{"ATTACK", PK_PCT, 100, 0, 0, 0}, {"DECAY", PK_PCT, 100, 0, 0, 0},
              {"SUSTAIN", PK_PCT, 100, 0, 0, 0}, {"RELEASE", PK_PCT, 100, 0, 0, 0}}},
@@ -69,6 +76,13 @@ const PageDef pages[NPAGE] = {
     /* no buttons: SELECT turns on to them from SEQ (0.3.1). Every one is off, or as before, until set. */
     {"MIDI", {{"CHAN", PK_ENUM, 16, 0, 0, O_CHAN}, {"BEND", PK_ENUM, 2, 0, 0, O_BEND},
               {"WHEEL", PK_ENUM, 1, 0, 0, O_ONOFF}, {"PEDAL", PK_ENUM, 1, 0, 0, O_ONOFF}}},
+    /* (dougjberman's fork) what goes out: notes (SEND), the knobs' CCs, MIDI clock (and with +START, Start and Stop),
+     * and an incoming clock passed on; then what is taken in: an incoming clock followed, its Start and Stop, the
+     * channel notes and controllers are taken on, and the controllers at all */
+    {"MIDI OUT", {{"SEND", PK_ENUM, 2, 0, 0, O_SEND}, {"CC", PK_ENUM, 1, 0, 0, O_ONOFF_R},
+                  {"CLOCK", PK_ENUM, 2, 0, 0, O_CLOCK}, {"THRU", PK_ENUM, 1, 0, 0, O_ONOFF}}},
+    {"MIDI IN", {{"CLOCK", PK_ENUM, 1, 0, 0, O_FOLLOW}, {"START", PK_ENUM, 1, 0, 0, O_ONOFF},
+                 {"NOTES", PK_ENUM, MN_OFF, 0, 0, O_NOTES_IN}, {"CC", PK_ENUM, 1, 0, 0, O_ONOFF_R}}},
     {"SETUP", {{"ANIM", PK_ENUM, 1, 0, 0, O_ONOFF_R}, {"EGGS", PK_ENUM, 1, 0, 0, O_ONOFF_R},
                {"SCREEN", PK_ENUM, 2, 0, 0, O_SCREEN}, {"LEDS", PK_ENUM, 2, 0, 0, O_LEDS}}},
     /* 0.4.0: FX for every instrument at once, a cap on the volume, the panel keys' velocity, a transpose */
@@ -101,6 +115,8 @@ uint8_t *page_value(int pg, int i)
     case PG_MIDI: return &opt[i];
     case PG_SETUP: return &opt[4 + i];
     case PG_PLAY: return &opt[8 + i];
+    case PG_MOUT: return &st.fork[FK_SEND + i];
+    case PG_MIN: return &st.fork[FK_FOLLOW + i];
     default: return &KNOBS_NOW(st.inst)[i];
     }
 }
@@ -547,11 +563,41 @@ SMALL void h1_key(int key, int down)
     }
 }
 
+/* MIDI in. A clock, Start, Continue or Stop goes to the engine with how long ago it landed (this fork's MIDI IN
+ * decides what it does with them); everything else to h1_midi. */
+void h1_midi_at(uint8_t status, uint8_t d1, uint8_t d2, uint32_t age_us)
+{
+    if (status >= 0xF8u) {
+        if (status == 0xF8u || status == 0xFAu || status == 0xFBu || status == 0xFCu)
+            eng_ext_post(status == 0xF8u ? EXT_CLOCK : status == 0xFAu ? EXT_START : status == 0xFBu ? EXT_CONT : EXT_STOP,
+                         age_us);
+        return;
+    }
+    h1_midi(status, d1, d2);
+}
+int h1_midi_thru(void) { return FK(THRU); }
+
+/* (dougjberman's fork) the channel notes and controllers are taken on: MIDI IN's NOTES, or as it is by default,
+ * MIDI's CHAN */
+static int midi_chan_ok(uint8_t status)
+{
+    uint32_t n = FK(NOTES), ch = status & 15u;
+    if (n == MN_CHAN)
+        return !opt[OPT_CHAN] || ch == opt[OPT_CHAN] - 1u;
+    return n == MN_ALL || ch == n - MN_CH1;      /* (MN_OFF: none is) */
+}
+
 SMALL void h1_midi(uint8_t status, uint8_t d1, uint8_t d2)
 {
     uint8_t type = status & 0xF0u;
-    if (opt[OPT_CHAN] && type >= 0x80u && type < 0xF0u && (status & 15u) != opt[OPT_CHAN] - 1u)
-        return;                                              /* MIDI page CHAN: one channel only */
+    if (status >= 0xF8u) {
+        h1_midi_at(status, d1, d2, 0u);          /* (a port with no landing times: now) */
+        return;
+    }
+    if (type < 0x80u || type >= 0xF0u || !midi_chan_ok(status))
+        return;                                              /* MIDI page CHAN, or MIDI IN's NOTES */
+    if (type == 0xB0u && FK(CCIN) && d1 != 120u && d1 != 123u)
+        return;                                              /* MIDI IN's CC off: no controller but a hush */
     if (type == 0xE0u) {                                     /* pitch bend, by BEND's range */
         if (opt[OPT_BEND])
             eng_bend = (f32)((int)((d2 & 127u) << 7 | (d1 & 127u)) - 8192) * (opt[OPT_BEND] == 1 ? 2.0f : 12.0f) * (1.0f / 8192.0f);
@@ -944,8 +990,8 @@ static void set_knob(int i, int v)
     *k = (uint8_t)iclamp(v, 0, 100);
     knob_touch[i] = 0.0f;
     mark_dirty();
-    if (*k != was && eng_midi_fn)                /* out as CC 20-23, as they come in */
-        eng_mout3(0xB0u, (uint8_t)(20 + i), (uint8_t)((*k * 127 + 50) / 100));
+    if (*k != was)                               /* out as CC 20-23, as they come in (unless MIDI OUT says not) */
+        eng_midi_cc((uint8_t)(20 + i), (uint8_t)((*k * 127 + 50) / 100));
 }
 
 static APART void fx_all(void)
@@ -970,6 +1016,8 @@ static APART void set_param(int i, int v)
     }
     if (page == PG_MIDI && i == OPT_CHAN)
         eng_mout3(0xB0u, 123u, 0u);              /* (what was sent on the old channel is let go there) */
+    if (page == PG_MOUT && (i == FK_SEND || i == FK_CCOUT))
+        eng_mout3(0xB0u, 123u, 0u);              /* (this fork: what went out is let go before it stops going) */
     *q = (uint8_t)v;
     if (page == PG_KEYS && i == 3 && v != 1)
         eng_post(EV_UNLATCH, 0);
@@ -1365,6 +1413,22 @@ static void draw_page(void)
     g_text(12.0f, 14.0f, pd->title, 22.0f, 3.0f, 1.0f, 0);
     if (page == PG_GLO) {                        /* what holding this page's button does */
         put_s(put_s(buf, "HOLD GLO: "), O_CLICK[st.seq[5] < 3 ? st.seq[5] : 0]);
+        g_text(13.0f, 43.0f, buf, 8.0f, 1.0f, 0.5f * intro, 0);
+    }
+    if (page == PG_MIN) {                        /* (this fork) what the clock in is doing */
+        f32 b = eng_ext_bpm();
+        if (!FK(FOLLOW))
+            put_s(buf, "NOT FOLLOWING A CLOCK");
+        else if (b <= 0.0f)
+            put_s(buf, "NO CLOCK COMING IN");
+        else {
+            int t10 = (int)(b * 10.0f + 0.5f);
+            char *e = put_s(buf, "FOLLOWING ");
+            e = put_i(e, t10 / 10);
+            *e++ = '.';
+            e = put_i(e, t10 % 10);
+            put_s(e, " BPM");
+        }
         g_text(13.0f, 43.0f, buf, 8.0f, 1.0f, 0.5f * intro, 0);
     }
     if (page == PG_SEQ) {

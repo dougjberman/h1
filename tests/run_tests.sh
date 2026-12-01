@@ -2,7 +2,7 @@
 # h1's tests: the device app in fm1-base's host simulator (the platform simulated, the same app.c
 # and core as the firmware), then LAYERS (tests/layers.c), each algorithm's own knobs, the resets and a
 # step's eight notes (tests/knobs.c), each instrument's own volume and the volume ring (tests/volume.c),
-# what 0.2.2 adds (tests/v022.c), ECHO after a long time on (tests/echo.c), two cores (tests/cores.c), what is hidden in the pictures (tests/eggs.c) and the line drawing (tests/lines.c) on the core alone. The release workflow
+# what 0.2.2 adds (tests/v022.c), this fork's MIDI OUT and MIDI IN pages (tests/midi.c), ECHO after a long time on (tests/echo.c), two cores (tests/cores.c), what is hidden in the pictures (tests/eggs.c) and the line drawing (tests/lines.c) on the core alone. The release workflow
 # runs this after the build; a failure stops it. (tests/stems.txt: the USB audio input's four stems, checked by tools/h1_stems.py)
 set -eu
 cd "$(dirname "$0")/.."
@@ -22,6 +22,8 @@ grep -q "h1 loop: 51 notes, 3 tracks" "$out/export.txt"
 # stems (USB audio's channels 3..10): three layers and the instrument in hand, each on its own pair, adding up to the master
 "$out/h1_host" tests/stems.txt "$out"
 python3 tools/h1_stems.py "$out/stems.wav" --check
+# (this fork) the MIDI IN page's THRU: clock, Start and Stop passed on, never back where they came from
+"$out/h1_host" tests/clockin.txt "$out"
 # (that build has the second core, as the firmware does: the simulator runs its jobs at once, in order)
 # and the build without it: the same script
 FM1B_CPU2=0 ./build.sh --host
@@ -55,6 +57,28 @@ ASAN_OPTIONS=detect_leaks=0 build/h1looper
 # ECHO the same after 25 minutes on as at start (issue #31: it went grainy the longer the unit was on)
 "${CC:-cc}" -std=c99 -O2 -ffp-contract=off -w core/*.c tests/echo.c -o build/h1echo -lm
 build/h1echo
+# the MIDI page: CLOCK (its rate and spacing, +START), CHAN, SEND, BT, the state
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/midi.c -o build/h1midi -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1midi
+# the KEYS page's scales, each against its notes written out apart from the masks
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/scales.c -o build/h1scales -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1scales
+# the MIDI IN page: an incoming clock followed (tempo, steps on their clocks for two minutes), Start, Stop, NOTES
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/clockin.c -o build/h1clockin -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1clockin
+# MIDI clock out by the port's timer: every gap within a millisecond, none lost (the render alone was up to a buffer off)
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/clocktimer.c -o build/h1clocktimer -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1clocktimer
+# (dougjberman's fork) without PLUNK (H1_NO_PLUNK), should the flash need it: the core's tests on fifteen instruments
+for t in knobs v022 ninth midi clockin; do
+    "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+        -DH1_NO_PLUNK=1 core/*.c tests/$t.c -o build/h1np_$t -lm
+    ASAN_OPTIONS=detect_leaks=0 build/h1np_$t | tail -1 | sed 's/^/no PLUNK: /'
+done
 # two cores sound the same as one, to the bit (tests/cores.c: the second core is a thread)
 "${CC:-cc}" -std=c11 -O2 -ffp-contract=off -w core/*.c tests/cores.c -o build/h1cores -lm -lpthread
 build/h1cores > build/cores1.txt

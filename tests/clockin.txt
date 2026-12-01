@@ -1,0 +1,43 @@
+# This fork's MIDI OUT page's THRU in fm1-base's host simulator: an incoming clock, Start and Stop passed on to
+# the other link, never back where they came from (app.c). (Following the clock itself: tests/clockin.c.)
+#   ./build.sh --host, then app/build/host/h1_host tests/clockin.txt app/build/host
+wait 1500
+# THRU off: nothing passed on
+midi TRS FA
+wait 50
+expect_no_out USB FA
+out
+# SEQ, then SELECT on past MIDI to MIDI OUT: THRU on; on again to MIDI IN: CLOCK FOLLOW
+tap SEQ
+wait 100
+turn SELECT 1
+wait 100
+turn SELECT 1
+wait 100
+turn K4 1
+wait 100
+turn SELECT 1
+wait 100
+turn K1 1
+wait 100
+tap HOME
+wait 100
+# from the TRS jack: on to USB
+midi TRS FA
+wait 20
+midi TRS F8
+wait 20
+midi TRS FC
+wait 50
+expect_out USB FA
+expect_out USB F8
+expect_out USB FC
+out
+# from USB: not back to USB
+midi USB FA
+wait 20
+midi USB F8
+wait 50
+expect_no_out USB FA
+expect_no_out USB F8
+out

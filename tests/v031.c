@@ -206,6 +206,8 @@ int main(void)
     h1_encoder(H1_ENC_SELECT, 1);
     CHECK(h1_page() == PG_MIDI, "SELECT from SEQ: MIDI");
     h1_encoder(H1_ENC_SELECT, 1);
+    h1_encoder(H1_ENC_SELECT, 1);                /* (dougjberman's fork: MIDI OUT and MIDI IN come between) */
+    h1_encoder(H1_ENC_SELECT, 1);
     CHECK(h1_page() == PG_SETUP, "then SETUP");
     h1_encoder(H1_ENC_K1, 1);
     CHECK(opt[OPT_ANIM] == 1 && (st.rsv[1] >> 2 & 1u), "its first knob: ANIM OFF, saved");
@@ -214,6 +216,8 @@ int main(void)
     go(300);
     h1_encoder(H1_ENC_K1, -1);                   /* (home: a knob of the instrument's) */
     tap(H1_BTN_SEQ);
+    h1_encoder(H1_ENC_SELECT, 1);
+    h1_encoder(H1_ENC_SELECT, 1);
     h1_encoder(H1_ENC_SELECT, 1);
     h1_encoder(H1_ENC_SELECT, 1);
     h1_encoder(H1_ENC_K1, -1);

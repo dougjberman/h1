@@ -106,10 +106,19 @@ static void midi_in(void)
     uint32_t pkt;
     int port;
     while (plat_midi_in(&pkt, &port)) {
-        if (((pkt >> 8) & 0xF0u) == 0xB0u && ((pkt >> 16) & 0xFFu) == 119u)
+        uint8_t status = (uint8_t)(pkt >> 8);
+        /* how long ago it landed (fm1.toml midi_stamp: within 0.05 ms over USB and TRS), so a clock is followed by when it was sent and not by when the frame read it */
+        int32_t age = (int32_t)(plat_ticks24() - plat_midi_in_t24());
+        uint32_t age_us = age > 0 ? (uint32_t)age / PLAT_TICKS_PER_US : 0u;
+        if (h1_midi_thru() && (status == 0xF8u || status == 0xFAu || status == 0xFBu || status == 0xFCu)) {
+            uint32_t to = TO_USB & ~plat_midi_in_from();   /* THRU: on, never back where it came from */
+            if (plat_midi_out_room(to))
+                plat_midi_send((pkt & ~0xFFu) | 0x0Fu, to);   /* (cable 0, CIN F: a one-byte real-time message) */
+        }
+        if ((status & 0xF0u) == 0xB0u && ((pkt >> 16) & 0xFFu) == 119u)
             pf_ask = 1;                                     /* (see "how long things take") */
         else
-            h1_midi((uint8_t)(pkt >> 8), (uint8_t)(pkt >> 16), (uint8_t)(pkt >> 24));
+            h1_midi_at(status, (uint8_t)(pkt >> 16), (uint8_t)(pkt >> 24), age_us);
     }
 }
 
@@ -220,18 +229,26 @@ static int core2_run(void (*fn)(uint32_t), uint32_t arg) { return plat_cpu2_on()
 static int core2_wait(void) { return plat_cpu2_wait(); }
 #endif
 
-/* MIDI out, to the computer over USB (the FM-1's TRS jack is an input only): the core's notes from the render,
- * its knobs from the main loop; plat_midi_send takes both. With nobody listening there is no room, and nothing
- * is queued. A note-on or a knob goes only while there is room to spare, so the queue never fills with them
- * and leaves a note-off out (a note the computer would then hold for ever). */
+/* MIDI out, over USB: to the computer, or with the port a host (OCT- and OCT+ held) to what is plugged in, a
+ * keyboard or a USB-MIDI interface (the FM-1's TRS jack is an input only): the core's notes from the render, its
+ * knobs from the main loop; plat_midi_send takes both. With nobody listening there is no room, and nothing is
+ * queued. A note-on or a knob goes only while there is room to spare, so the queue never fills with them and
+ * leaves a note-off out (a note the computer would then hold for ever). */
 #define MIDI_SPARE 16u
+static void midi_send_to(uint32_t pkt, uint32_t to, int off)
+{
+    uint32_t room = plat_midi_out_room(to);
+    if (off ? room > 0u : room > MIDI_SPARE)
+        plat_midi_send(pkt, to);
+}
 static void midi_send(uint8_t status, uint8_t d1, uint8_t d2)
 {
     uint32_t pkt = (uint32_t)(status >> 4) | (uint32_t)status << 8 | (uint32_t)d1 << 16 | (uint32_t)d2 << 24;
-    uint32_t room = plat_midi_out_room(TO_USB);
-    int off = (status & 0xF0u) == 0x80u || (status == 0xB0u && d1 == 123u);
-    if (off ? room > 0u : room > MIDI_SPARE)
-        plat_midi_send(pkt, TO_USB);
+    /* a note-off, an all-notes-off and the clock's real-time messages (clock, Start, Stop: cable 0's CIN F, one
+     * byte) go whenever there is a slot: a follower that misses a clock drifts, and one that misses a Stop runs on */
+    int off = (status & 0xF0u) == 0x80u || ((status & 0xF0u) == 0xB0u && d1 == 123u) || status >= 0xF8u ||
+              status == 0xFAu || status == 0xFCu;
+    midi_send_to(pkt, TO_USB, off);
 }
 
 /* ---- the loop, kept through a power-off while it plays (#39) -----------------------------------
@@ -494,6 +511,9 @@ void app_init(void)
     h1_init(44100);
     h1_while_drawing(send_some);
     h1_midi_out(midi_send);
+#ifndef PLAT_HOST
+    h1_clock_timer(1);                                      /* (app_tick sends the clock's pulses) */
+#endif
     h1_usb_host_fn(usb_host);
 #if TWO_CORES
     if (plat_cpu2_set(1) == 0)                              /* (app_init is the one moment it can start) */
@@ -539,6 +559,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     uint32_t run = 0;
     int16_t *u = plat_usb_ch(0, &run);                      /* the stems, at MASTER too (NULL: nobody records) */
 #endif
+    h1_render_time(t0);                                     /* (where this buffer starts, for the clock's pulses) */
     h1_render(lr, n);                                       /* 24-bit, already limited */
     for (i = 0; i < n; i++) {
         gain_now += (gain - gain_now) * 0.004f;             /* ~5 ms: turning MASTER does not click */
@@ -647,6 +668,16 @@ void app_ui_init(void) { lcd_fill(0, 0, 240, 240, 0); }
 static void ex_step(void);
 static uint32_t dirty_ms;                   /* when the state was first waiting to be saved, with no note sounding */
 static int dirty_wait;
+
+/* fm1-base's 1 kHz tick, in the timer interrupt: the MIDI clock's pulses that are due go now, each within a
+ * millisecond of its time (h1_clock_timer). The device only: the host simulator's 24 MHz clock is the computer's,
+ * not its simulated time, so there the render sends them, as it always did. */
+void app_tick(void)
+{
+#ifndef PLAT_HOST
+    h1_clock_tick(plat_ticks24());
+#endif
+}
 
 void app_frame(void)
 {

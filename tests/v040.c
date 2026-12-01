@@ -116,7 +116,9 @@ int main(void)
     h1_encoder(H1_ENC_SELECT, 1);
     h1_encoder(H1_ENC_SELECT, 1);
     h1_encoder(H1_ENC_SELECT, 1);
-    CHECK(h1_page() == PG_PLAY, "SELECT from SEQ, three on: PLAY");
+    h1_encoder(H1_ENC_SELECT, 1);                /* (dougjberman's fork: MIDI OUT and MIDI IN come before SETUP) */
+    h1_encoder(H1_ENC_SELECT, 1);
+    CHECK(h1_page() == PG_PLAY, "SELECT from SEQ, five on: PLAY");
     CHECK(!opt[OPT_FX] && !opt[OPT_MAXVOL] && !opt[OPT_KEYVEL] && opt[OPT_TRANS] == TRANS_MID,
           "every PLAY setting as before until set");
     st.ip[h1_instrument()].fx[0] = 37;

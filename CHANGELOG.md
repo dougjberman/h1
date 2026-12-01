@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased (dougjberman's fork, on 0.4.0)
+
+- On h1 0.4.0, USB only (no Bluetooth: the wired USB host route replaces it), all sixteen instruments.
+- The **MIDI OUT** page, after MIDI: SEND (ALL, LIVE, OFF), CC (the knobs' CC 20-23 on or off), CLOCK (OFF, ON,
+  +START) and THRU. Notes and CCs go on 0.3.1's CHAN. The clock's pulses go from fm1-base's 1 kHz tick, each
+  within a millisecond of its time (tests/clocktimer.c); +START sends Start and Stop with the loop and the steps.
+- The **MIDI IN** page, after MIDI OUT: CLOCK (follow an incoming clock), START (its Start, Continue, Stop),
+  NOTES (CHAN, ALL, a channel, OFF: the channel taken in, apart from CHAN if wanted) and CC (incoming controllers
+  on or off; CC 123 always hushes). Clocks are timed where they land (midi_stamp); a step pattern follows its
+  clock to within a millisecond for as long as it runs (tests/clockin.c).
+- The settings live in eight bytes after h1's own state (`fork[]`), since 0.4.0 uses the spare bytes 0.3.0 had
+  and the sequencer's bytes now travel with each loop. h1's own version 9 loads with them off; a state from this
+  fork on 0.3.0 brings its pages over.
+- Eight more scales on the KEYS page: MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC, HARMIN, MELMIN and HIRAJ.
+- HOME held is HUSH again, as in h1 (the 0.3.0 fork had moved it to a double tap).
+
 ## 0.4.0
 
 Identity `FM-1_481000400`. What the GitHub issues and Reddit asked for most, USB audio stems, and the

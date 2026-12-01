@@ -4,6 +4,12 @@ Custom firmware for the M-VAVE FM-1. Sixteen instruments with dynamic visuals. E
 and four live knobs, plus a loop recorder, a step sequencer, an arpeggiator and a metronome. 
 Works on both the original flash chip and the newer UC25HQ80. Uses fm1-base.
 
+> **dougjberman's fork of h1 0.4.0.** Jake Handy's h1 with MIDI clock and more MIDI filtering, for playing
+> with loopers and drum machines: a **MIDI OUT** page (what goes out, the knobs' CCs, MIDI clock out, thru) and a
+> **MIDI IN** page (follow an incoming clock and its Start and Stop, which channel's notes are taken, controllers on
+> or off), plus eight more scales. Everything else is h1 0.4.0. See
+> [This fork: MIDI OUT and MIDI IN](#this-fork-midi-out-and-midi-in).
+
 **USB audio and MIDI.** Over one USB cable the FM-1 is an audio input and a MIDI device, so you can
 record h1 straight into a computer or a phone. MIDI in works over USB and the TRS jack: notes play
 at their velocity, and CC 20 to 23 turn the four knobs. MIDI out is USB only, on channel 1: the
@@ -188,6 +194,51 @@ port turns host: plug in a USB-MIDI keyboard or controller and play h1 from it. 
 name when it connects. The FM-1 gives the port no power, so the keyboard needs its own, or goes through
 a powered hub or a powered OTG adapter. While it's a host there's no computer: no USB audio and no MIDI
 to a DAW. Hold both again to go back. It's never kept, so the FM-1 always starts as a USB device.
+
+## This fork: MIDI OUT and MIDI IN
+
+Turn **SELECT** on from the SEQ page: MIDI (h1's own CHAN, BEND, WHEEL, PEDAL), then **MIDI OUT**, then
+**MIDI IN**, then SETUP and PLAY. Every setting starts as h1 is without them.
+
+**MIDI OUT**
+
+| Knob | Setting | Values | What it does |
+|------|---------|--------|--------------|
+| 1 | SEND | ALL, LIVE, OFF | Notes out. ALL: the keys, the arpeggiator and the loop's or the steps' playback. LIVE: only what you play. OFF: no notes |
+| 2 | CC | ON, OFF | The knobs out as CC 20 to 23 |
+| 3 | CLOCK | OFF, ON, +START | MIDI clock out at GLOBAL's tempo, 24 a quarter note, straight, running whether anything plays or not. +START adds Start when the loop or the steps start and Stop when they stop |
+| 4 | THRU | OFF, ON | An incoming clock, Start, Continue and Stop passed on to USB (never back where they came from) |
+
+Notes and CCs go out on the MIDI page's CHAN (channel 1 while it's ALL). Changing SEND or CC first sends
+an all-notes-off, so nothing is left hanging. The clock's pulses are sent from the FM-1's 1 kHz timer, each
+within a millisecond of its time, so a looper that times the gaps (the original Pigtronix Infinity) doesn't
+wobble in pitch.
+
+**MIDI IN**
+
+| Knob | Setting | Values | What it does |
+|------|---------|--------|--------------|
+| 1 | CLOCK | OFF, FOLLOW | Follow an incoming MIDI clock's tempo (GLOBAL's own tempo is left as it is). Half a second without one and h1 is on its own tempo again. While following, h1 sends no clock of its own |
+| 2 | START | OFF, ON | Follow Start, Continue and Stop: the loop or the steps start on the next clock, which is beat one |
+| 3 | NOTES | CHAN, ALL, 1–16, OFF | The channel notes and controllers are taken on. CHAN: as the MIDI page's CHAN. ALL: every channel, whatever CHAN is. 1–16: that one only (so h1 can listen on one channel and send on another). OFF: none (the clock still) |
+| 4 | CC | ON, OFF | Incoming controllers (the knobs' CC 20 to 23, the mod wheel, the pedal). A CC 123 still stops every note |
+
+The page's bottom line says what the clock in is doing: `FOLLOWING 120.0 BPM`, `NO CLOCK COMING IN`.
+
+**Two setups**
+
+- **h1 as the master** (pedals following it): MIDI OUT CLOCK ON (or +START), SEND OFF if they only want the
+  clock, CC OFF; MIDI IN CLOCK OFF. With OCT− and OCT+ held, the USB port is a host: a USB-MIDI interface
+  plugged in (through a powered hub) gets the clock and sends it on its DIN out.
+- **h1 following a drum machine** (a room's master clock, into the TRS jack): MIDI IN CLOCK FOLLOW, START ON if
+  you want its Start and Stop, NOTES on h1's channel or OFF so other gear's notes don't play it.
+
+The settings are kept after h1's own in the saved state, so h1 0.4.0's own state loads as it is (these
+settings off). A state saved by this fork on 0.3.0 brings its MIDI and MIDI IN pages over, its channel to
+CHAN. Going back to Jake's h1 from this fork starts h1's settings over (its loops are kept).
+
+**More scales.** The KEYS page's SCALE also has MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC (double harmonic),
+HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.
 
 ## Hotkeys
 

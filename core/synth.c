@@ -16,7 +16,11 @@ uint32_t eng_rng = 0x2F6E2B1u;
 
 const InstDef *const insts[NINST] = {&inst_cozy, &inst_orbit, &inst_koi, &inst_haunt, &inst_tide,
                                      &inst_pip, &inst_bonk, &inst_urchin, &inst_twang, &inst_lava,
-                                     &inst_knot, &inst_ink, &inst_bard, &inst_turbo, &inst_tilt, &inst_plunk};
+                                     &inst_knot, &inst_ink, &inst_bard, &inst_turbo, &inst_tilt,
+#if !(defined(H1_NO_PLUNK) && H1_NO_PLUNK)
+                                     &inst_plunk
+#endif
+};
 
 /* Each algorithm against the rest, so that turning the encoder through the instruments is not a ride on
  * the volume: measured on the same phrase played on every one of them (the order is insts[]'s). */
@@ -36,7 +40,9 @@ static const f32 algo_gain[NINST][NALGO] = {           /* (0: an algorithm the i
     /* BARD   */ {1.000f, 1.000f, 1.000f, 1.000f, 1.189f, 1.122f, 1.334f, 1.189f, 0.000f},
     /* TURBO  */ {1.189f, 1.000f, 1.000f, 1.189f, 1.585f, 1.000f, 1.259f, 1.000f, 0.000f},
     /* TILT   */ {0.750f, 0.668f, 0.750f, 0.750f, 1.059f, 1.000f, 1.189f, 0.447f, 0.000f},
+#if !(defined(H1_NO_PLUNK) && H1_NO_PLUNK)
     /* PLUNK  */ {1.000f, 1.189f, 1.000f, 1.122f, 1.000f, 0.891f, 1.334f, 1.122f, 0.000f},
+#endif
 };
 
 static f32 SR = 44100.0f, ISR = 1.0f / 44100.0f;
@@ -110,7 +116,10 @@ void eng_post_note(int on, int note, int vel, int from_midi)
 }
 
 /* ---- MIDI out: what is played on the keys, the arpeggiator and the sequencer, on channel 1 (or MIDI's
- * CHAN). Not what came in over MIDI (a computer that sends a note in would hear it echoed back). ------ */
+ * CHAN). Not what came in over MIDI (a computer that sends a note in would hear it echoed back).
+ * (dougjberman's fork) MIDI OUT's SEND: ALL is all of it; LIVE what the hands play (the keys and the arpeggiator
+ * over them), not the loop's or the steps' playback; OFF no notes (the clock still goes, by its own CLOCK). Its CC:
+ * the knobs' CC 20-23. A change of either first sends CC 123 (ui.c), so nothing is left hanging. ------ */
 void (*eng_midi_fn)(uint8_t status, uint8_t d1, uint8_t d2);
 void eng_mout3(uint8_t status, uint8_t d1, uint8_t d2)
 {
@@ -118,10 +127,184 @@ void eng_mout3(uint8_t status, uint8_t d1, uint8_t d2)
     if (fn)
         fn((uint8_t)(status | (opt[OPT_CHAN] ? (opt[OPT_CHAN] - 1u) & 15u : 0u)), d1, d2);
 }
-static void mout(int on, int note, int vel)
+enum { MO_LIVE, MO_SEQ };
+static int midi_send_ok(int src)
 {
-    if (note >= 0 && note < 128)
+    uint8_t s = FK(SEND);
+    return s == MS_ALL || (s == MS_LIVE && src == MO_LIVE);
+}
+static void clock_transport(void);
+static void mout(int on, int note, int vel, int src)
+{
+    if (eng_midi_fn)
+        clock_transport();                       /* (a Start that is due goes ahead of the notes that start with it) */
+    if (note >= 0 && note < 128 && midi_send_ok(src))
         eng_mout3(on ? 0x90u : 0x80u, (uint8_t)note, (uint8_t)(on ? iclamp(vel, 1, 127) : 0));
+}
+void eng_midi_cc(uint8_t cc, uint8_t v)
+{
+    if (midi_send_ok(MO_LIVE) && !FK(CCOUT))
+        eng_mout3(0xB0u, cc & 127u, v & 127u);
+}
+
+/* ---- MIDI clock in (the MIDI IN page's CLOCK and START) ------------------------------------------------------
+ * Each clock comes from the main loop with how long ago it landed (app.c: plat_midi_in_t24, within 0.05 ms over USB
+ * and TRS with fm1.toml midi_stamp, and is taken in the
+ * next control block. The tempo is the last beat's clocks (up to 24 gaps) eased in; the phase is a counter that moves
+ * with the sequencers (ext_ph, 4 ticks a clock), and at each clock the sequencers' rate is nudged by how far it
+ * is off, up to 6 % (more than half a beat off: it jumps). With START, a Start or Continue starts the loop or the
+ * steps from the top on the next clock, the ticks since that clock landed made up at once; a Stop stops them. No clock
+ * for half a second: h1's own tempo again. SWING and the knobs are untouched; only the tempo is the clock's. */
+#define EXT_HIST 25
+/* Times are frames, counted in a uint32_t (ext_fr): exact, where run_time's float drifts by its rounding. The phase is
+ * kept as a difference, ext_ph: the sequencers' ticks since the last clock less the clocks' 4 each, so it stays a
+ * few ticks either way and keeps its fraction (a running count of ticks did not: rounded at every block, it crept
+ * ahead of the sequencers by a tick a minute). */
+static uint32_t ext_fr, ext_fr_blk;              /* frames rendered; at this control block's start */
+static uint32_t ext_t[EXT_HIST];                 /* the last clocks' landing times, frames */
+static int ext_hn, ext_hi;
+static int ext_on;                               /* following: a clock within the last half second */
+static f32 ext_bpm_v;                            /* the tempo followed */
+static f32 ext_ph;                               /* the sequencers' ticks since the last clock landed, less 4 a clock */
+static f32 ext_corr;                             /* the sequencers' rate nudge, -0.06..0.06 */
+static uint32_t ext_last;                        /* the last clock's landing time, frames */
+static int ext_start_due;                        /* a Start or Continue: the transport starts on the next clock */
+static f32 ext_catch;                            /* ticks owed to the sequencers once they start */
+static volatile f32 ext_pub;                     /* for the main loop: the tempo while following, else 0 */
+f32 eng_ext_bpm(void) { return ext_pub; }
+void eng_ext_post(int what, uint32_t age_us)
+{
+    uint32_t q = age_us / 8u;
+    post(((uint32_t)EV_EXT << 8) | ((uint32_t)what & 255u) | (q > 65535u ? 65535u : q) << 16);
+}
+/* the tempo everything runs at: the clock's while following, else GLOBAL's */
+static f32 tempo(void) { return ext_on ? ext_bpm_v : (f32)iclamp(st.glo[0], 40, 240); }
+
+/* ---- MIDI clock out (MIDI OUT's CLOCK): 24 a quarter note at GLOBAL's tempo, straight (SWING moves notes,
+ * not the clock), from the control block (0.73 ms), so a pedal or a drum machine that only follows a clock has
+ * h1's tempo whether anything plays or not. With +START the transport too: Start when the loop or the steps
+ * start (a take, PLAY), a clock at once for the downbeat, Stop when they stop; the clock runs on between, as
+ * the spec has it. A real-time message goes ahead of the notes: the port sends it whenever its queue has a
+ * slot (app.c). In ticks of 96 a quarter: a clock every 4. ------------------------------------------------ */
+/* The clock's pulses by the port's timer (h1_clock_timer, the FM-1: fm1-base's 1 kHz app_tick). The render works a
+ * buffer of sound out ahead of time, in a burst, so a pulse sent from it leaves when the burst runs, not when it is due:
+ * up to a buffer (5.8 ms) early or late against its neighbours, and a follower that times the gaps (a looper that
+ * keeps its loop's length to the clock: the Pigtronix Infinity) wobbles with it. So the render only works out when
+ * each pulse falls (the frame inside its control block where the count of ticks passes the next 4, put on the port's
+ * 24 MHz clock from where this buffer started: h1_render_time) and queues that time; the timer sends each pulse when
+ * its time comes, within a millisecond. Start and Stop still go at once from the render,
+ * ahead of the notes they start. Without a timer (the simulators, the tests) the render sends them itself, as before. */
+#define CLKQ 16u
+static volatile uint32_t clkq_t[CLKQ];           /* when each queued pulse is due, 24 MHz ticks */
+static volatile uint32_t clkq_w, clkq_r;         /* written by the render, read by the timer */
+static volatile uint8_t clkq_flush;              /* the render asks the timer to drop what is queued (clock off) */
+static uint8_t clk_by_timer;                     /* the port sends the pulses from its timer */
+static uint32_t anchor_t, anchor_fr, out_fr;     /* the buffer's first frame: its time and its count; frames out */
+void eng_clock_timer(int on) { clk_by_timer = (uint8_t)(on != 0); }
+void eng_render_time(uint32_t now24)
+{
+    anchor_t = now24;
+    anchor_fr = out_fr;
+}
+static void pulse_at(uint32_t frame)             /* a pulse that falls on this frame of the render */
+{
+    uint32_t w = clkq_w;
+    if (w - clkq_r >= CLKQ)
+        return;                                  /* (the timer has stopped: nothing to keep) */
+    clkq_t[w % CLKQ] = anchor_t + (uint32_t)((f32)(int32_t)(frame - anchor_fr) * (24000000.0f / SR));
+    clkq_w = w + 1u;
+}
+void eng_clock_tick(uint32_t now24)
+{
+    void (*fn)(uint8_t, uint8_t, uint8_t) = eng_midi_fn;
+    uint32_t r = clkq_r, n = 0;
+    if (clkq_flush) {
+        clkq_flush = 0;
+        clkq_r = clkq_w;
+        return;
+    }
+    while (r != clkq_w && (int32_t)(now24 - clkq_t[r % CLKQ]) >= 0 && n < 8u) {
+        if (fn)
+            fn(0xF8u, 0u, 0u);
+        r++;
+        n++;
+    }
+    clkq_r = r;
+}
+
+static f32 clk_ph;                               /* ticks since the last clock, 0..4 */
+static int clk_on, clk_run;                      /* the clock is going; the transport as last sent (+START) */
+static int clk_started;                          /* a Start (and its downbeat clock) went out in this control block */
+static int transport_running(void);
+static void rt_out(uint8_t b)
+{
+    void (*fn)(uint8_t, uint8_t, uint8_t) = eng_midi_fn;
+    if (fn)
+        fn(b, 0u, 0u);
+}
+/* a pulse at this fraction (0..1) of the control block: queued for the timer at its time, or sent now */
+static void pulse(f32 at)
+{
+    if (clk_by_timer)
+        pulse_at(ext_fr_blk + (uint32_t)((at < 0.0f ? 0.0f : at > 1.0f ? 1.0f : at) * (f32)CTRL));
+    else
+        rt_out(0xF8u);
+}
+/* +START: Start when the loop or the steps have just started, Stop when they have stopped. Called before any note
+ * goes out (mout) and at every control block (clock_tick), so a Start is ahead of the notes it starts: the loop's
+ * first notes from PLAY, or the key that begins a take (the take is running before its note is routed). */
+static void clock_transport(void)
+{
+    int run;
+    if (!eng_midi_fn || FK(CLOCK) != MC_START || FK(FOLLOW))
+        return;
+    run = transport_running();
+    if (run == clk_run)
+        return;
+    clk_run = run;
+    if (run) {                                   /* Start, and its downbeat: the next clock is beat one */
+        rt_out(0xFA);
+        pulse(0.0f);
+        clk_ph = 0.0f;
+        clk_on = clk_started = 1;
+    } else
+        rt_out(0xFC);
+}
+static void clock_tick(f32 dticks)
+{
+    int mode = FK(CLOCK) <= MC_START && !FK(FOLLOW) ? FK(CLOCK) : MC_OFF;   /* (following a clock: none of h1's own;
+                                                  * THRU passes the one it follows) */
+    if (mode == MC_OFF || !eng_midi_fn) {
+        if (clk_run && eng_midi_fn)
+            rt_out(0xFC);                        /* (turned off while the transport ran: the follower stops too) */
+        if (clk_on && clk_by_timer)
+            clkq_flush = 1;                      /* (and no pulse still queued goes after it) */
+        clk_on = clk_run = clk_started = 0;
+        return;
+    }
+    if (mode != MC_START && clk_run) {           /* +START back to ON while it ran: Stop, and the clock goes on */
+        rt_out(0xFC);
+        clk_run = 0;
+    }
+    clock_transport();
+    if (clk_started) {                           /* this block's clock was the Start's downbeat */
+        clk_started = 0;
+        return;
+    }
+    if (!clk_on) {                               /* switched on: the first clock now */
+        clk_on = 1;
+        clk_ph = 0.0f;
+        pulse(0.0f);
+        return;
+    }
+    if (clk_ph + dticks >= 4.0f) {               /* (at 240 BPM a clock is 14 control blocks: one at most a block) */
+        f32 at = dticks > 0.0f ? (4.0f - clk_ph) / dticks : 0.0f;   /* where in this block it falls */
+        clk_ph += dticks - 4.0f;
+        if (clk_ph >= 4.0f)
+            clk_ph = 0.0f;
+        pulse(at);
+    } else
+        clk_ph += dticks;
 }
 
 void dsp_init(void)
@@ -141,11 +324,21 @@ static const uint16_t SCALE_MASK[] = {
     0x4E9,      /* BLUES */
     0x6AD,      /* DORIAN */
     0x555,      /* WHOLE */
+    /* (added in this fork: after the first eight, so a saved scale keeps its number) */
+    0x6B5,      /* MIXO    1 0 1 0 1 1 0 1 0 1 1 0  Mixolydian */
+    0xAD5,      /* LYDIAN  1 0 1 0 1 0 1 1 0 1 0 1  Lydian */
+    0x5AB,      /* PHRYG   1 1 0 1 0 1 0 1 1 0 1 0  Phrygian */
+    0x56B,      /* LOCRIA  1 1 0 1 0 1 1 0 1 0 1 0  Locrian */
+    0x9B3,      /* ARABIC  1 1 0 0 1 1 0 1 1 0 0 1  double harmonic (Byzantine, Arabic) */
+    0x9AD,      /* HARMIN  1 0 1 1 0 1 0 1 1 0 0 1  harmonic minor */
+    0xAAD,      /* MELMIN  1 0 1 1 0 1 0 1 0 1 0 1  melodic minor (ascending) */
+    0x18D,      /* HIRAJ   1 0 1 1 0 0 0 1 1 0 0 0  Hirajoshi */
 };
+#define NSCALE ((int)(sizeof SCALE_MASK / sizeof SCALE_MASK[0]))
 
 int scale_snap(int note)
 {
-    uint32_t mask = SCALE_MASK[st.keys[1] < 8 ? st.keys[1] : 0];
+    uint32_t mask = SCALE_MASK[st.keys[1] < NSCALE ? st.keys[1] : 0];
     int root = st.keys[0] % 12, i;
     for (i = 0; i < 12; i++) {
         int pc = ((note - i - root) % 12 + 12) % 12;
@@ -341,7 +534,7 @@ static void arp_release(void)
     int i;
     for (i = 0; i < arp_ncur; i++) {
         voice_off(arp_cur[i]);
-        mout(0, arp_cur[i], 0);
+        mout(0, arp_cur[i], 0, MO_LIVE);
         arp_take(arp_cur[i], 0, 0);
     }
     arp_ncur = 0;
@@ -350,7 +543,7 @@ static void arp_release(void)
 static void arp_play(int note, int vel)
 {
     voice_on(note, vel);
-    mout(1, note, vel);
+    mout(1, note, vel, MO_LIVE);
     arp_take(note, 1, vel);
     arp_cur[arp_ncur++] = (uint8_t)note;
 }
@@ -447,7 +640,9 @@ static void arp_tick(const InstParams *ip, f32 dticks)
 }
 
 /* a note after the latch and the loop: to the arpeggiator when it runs, else to a voice (and out, unless
- * it came in over MIDI) */
+ * it came in over MIDI). from_midi: 1 from MIDI, 0 from the keys, R_SEQ the loop's or the steps' playback
+ * (out only with SEND ALL; what the arpeggiator makes of it is the arpeggiator's, out as LIVE) */
+#define R_SEQ 2
 static void route(int note, int on, int vel, int from_midi)
 {
     int i;
@@ -457,16 +652,16 @@ static void route(int note, int on, int vel, int from_midi)
     if (!on && ((direct[note >> 5 & 3] & bit) || st.ip[cur_i].arp[0] == 0)) {
         direct[note >> 5 & 3] &= ~bit;
         voice_off(note);
-        if (!from_midi)
-            mout(0, note, 0);
+        if (from_midi != 1)
+            mout(0, note, 0, from_midi == R_SEQ ? MO_SEQ : MO_LIVE);
         if (st.ip[cur_i].arp[0] == 0)
             return;
     }
     if (st.ip[cur_i].arp[0] == 0) {
         voice_on(note, vel);
         direct[note >> 5 & 3] |= bit;
-        if (!from_midi)
-            mout(1, note, vel);
+        if (from_midi != 1)
+            mout(1, note, vel, from_midi == R_SEQ ? MO_SEQ : MO_LIVE);
         return;
     }
     if (on) {
@@ -816,13 +1011,13 @@ static void loop_release(void)
     int n;
     for (n = 0; n < 128; n++)
         if (loop_held[n >> 5] & (1u << (n & 31)))
-            route(n, 0, 0, 0);
+            route(n, 0, 0, R_SEQ);
     loop_held[0] = loop_held[1] = loop_held[2] = loop_held[3] = 0;
     for (n = 0; n < NVOICE; n++)                 /* and with LAYERS, the voices it started itself */
         if (voices[n].stage && voices[n].gate && voices[n].seq) {
             voices[n].gate = 0;
             voices[n].stage = 4;
-            mout(0, voices[n].note, 0);
+            mout(0, voices[n].note, 0, MO_SEQ);
         }
 }
 
@@ -838,17 +1033,17 @@ static void loop_play_range(f32 a, f32 b)
                     if (lay_hush(lay))
                         continue;
                     voice_on_part(n, part, 1, lay, vel);
-                    mout(1, n, vel);
+                    mout(1, n, vel, MO_SEQ);
                 } else {
                     voice_off_part(n, part, lay);
-                    mout(0, n, 0);
+                    mout(0, n, 0, MO_SEQ);
                 }
             } else if (lev[i].on & 1) {
                 loop_held[n >> 5] |= 1u << (n & 31);
-                route(n, 1, vel, 0);
+                route(n, 1, vel, R_SEQ);
             } else if (loop_held[n >> 5] & (1u << (n & 31))) {
                 loop_held[n >> 5] &= ~(1u << (n & 31));
-                route(n, 0, 0, 0);
+                route(n, 0, 0, R_SEQ);
             }
         }
     }
@@ -1053,9 +1248,9 @@ static void step_release(void)
     for (i = 0; i < step_nsnd; i++) {
         if (step_sp[i]) {
             voice_off_part(step_snd[i], step_sp[i], step_sl[i]);
-            mout(0, step_snd[i], 0);
+            mout(0, step_snd[i], 0, MO_SEQ);
         } else
-            route(step_snd[i], 0, 0, 0);
+            route(step_snd[i], 0, 0, R_SEQ);
     }
     step_nsnd = 0;
 }
@@ -1073,9 +1268,9 @@ static void step_fire(int i, f32 len)
                 if (lay_hush(lay))
                     continue;
                 voice_on_part(n, part, 1, lay, vel);
-                mout(1, n, vel);
+                mout(1, n, vel, MO_SEQ);
             } else
-                route(n, 1, vel, 0);
+                route(n, 1, vel, R_SEQ);
             step_snd[step_nsnd] = (uint8_t)n;
             step_sl[step_nsnd] = (uint8_t)lay;
             step_sp[step_nsnd++] = (uint8_t)part;
@@ -1132,6 +1327,13 @@ static void step_tick(f32 dticks)
 }
 
 /* with nothing playing, the metronome keeps its own bar: while a take is armed, or always if it is ON */
+/* the loop or the steps going (for MIDI clock's Start and Stop): a take, playback, an overdub, the pattern */
+static int transport_running(void)
+{
+    int s = loop_state;
+    return st.seq[0] == SEQ_STEP ? step_playing != 0 : (s == LOOP_REC || s == LOOP_PLAY || s == LOOP_DUB);
+}
+
 static void free_tick(f32 dticks)
 {
     int cm = click_mode(), s = loop_state, run;
@@ -1393,6 +1595,100 @@ static APART void clear_layer(int lay)
     }
 }
 
+/* ---- the transport from MIDI (MIDI IN's START) ---------------------------------------------------------- */
+static void transport_start(void)                /* the loop or the steps from the top: Start, or Continue */
+{
+    if (st.seq[0] == SEQ_STEP) {
+        if (step_playing)
+            step_stop();
+        step_playing = 1;
+        step_at = 0;
+        step_acc = 0.0f;
+        click_at = -1;
+        arp_acc = 1e9f;
+        step_fire(0, step_len(0) * 0.85f);
+        return;
+    }
+    if (loop_state == LOOP_PLAY || loop_state == LOOP_DUB)
+        loop_stop();                             /* (playing already: from the top again) */
+    if (loop_state == LOOP_IDLE) {
+        int i;
+        for (i = 0; i < nlev; i++)
+            lev[i].on &= 0x7F;
+        loop_pos = 0.0f;
+        click_at = -1;
+        arp_acc = 1e9f;
+        loop_state = LOOP_PLAY;
+    }
+}
+static void transport_stop(void)
+{
+    if (st.seq[0] == SEQ_STEP) {
+        if (step_playing)
+            step_stop();
+    } else if (loop_state == LOOP_REC || loop_state == LOOP_PLAY || loop_state == LOOP_DUB)
+        loop_stop();
+}
+
+/* a clock, a Start, a Continue or a Stop from MIDI, landed age seconds before it was posted */
+static void ext_event(int what, f32 age)
+{
+    uint32_t t = ext_fr_blk - (uint32_t)(age * SR + 0.5f);   /* when it landed, frames */
+    f32 rate;
+    if (what != EXT_CLOCK) {
+        if (!FK(START))
+            return;
+        if (what == EXT_STOP) {
+            ext_start_due = 0;
+            transport_stop();
+        } else if (FK(FOLLOW))
+            ext_start_due = 1;                   /* on the next clock, which is beat one */
+        else
+            transport_start();                   /* (not following the clock: at once) */
+        return;
+    }
+    if (!FK(FOLLOW))
+        return;
+    if (ext_bpm_v < 20.0f)
+        ext_bpm_v = (f32)iclamp(st.glo[0], 40, 240);
+    rate = ext_bpm_v * 1.6f;                     /* ticks a second */
+    if (!ext_on || (f32)(t - ext_last) > SR * 0.5f) {   /* the first clock, or the first after a gap: lock here */
+        ext_on = 1;
+        ext_hn = ext_hi = 0;
+        ext_corr = 0.0f;
+        ext_ph = age * rate;                     /* (the sequencers' ticks since it landed) */
+    } else {
+        f32 err;
+        ext_ph -= 4.0f;                          /* this clock is 4 ticks on from the last */
+        err = age * rate - ext_ph;               /* where the phase should be now, less where it is */
+        if (err > 48.0f || err < -48.0f) {
+            ext_ph += err;                       /* half a beat off or more: a jump, not a drift */
+            ext_corr = 0.0f;
+        } else
+            ext_corr = err * 0.015f < -0.06f ? -0.06f : err * 0.015f > 0.06f ? 0.06f : err * 0.015f;
+    }
+    ext_last = t;
+    ext_t[ext_hi] = t;
+    ext_hi = (ext_hi + 1) % EXT_HIST;
+    if (ext_hn < EXT_HIST)
+        ext_hn++;
+    if (ext_hn >= 3) {                           /* the tempo: the clocks of the last beat, eased in */
+        uint32_t span = t - ext_t[(ext_hi - ext_hn + 2 * EXT_HIST) % EXT_HIST];
+        if (span) {
+            f32 b = 60.0f * SR * (f32)(ext_hn - 1) / (24.0f * (f32)span);
+            if (b >= 20.0f && b <= 320.0f)
+                ext_bpm_v += (b - ext_bpm_v) * (ext_hn < EXT_HIST ? 0.6f : 0.25f);
+        }
+    }
+    if (ext_start_due) {                         /* Start: this clock is the top of the loop or the pattern */
+        ext_start_due = 0;
+        transport_start();
+        ext_ph = age * rate;
+        ext_catch = age * rate;
+        ext_corr = 0.0f;
+    }
+}
+
 static void handle(uint32_t e)
 {
     int type = (int)(e >> 8 & 255u), a = (int)(e & 255u), vel = (int)(e >> 16 & 127u), midi = (int)(e >> 23 & 1u);
@@ -1403,6 +1699,7 @@ static void handle(uint32_t e)
     case EV_CUE: cue_start(a); break;
     case EV_SUSTAIN: sustain(a & 1); break;
     case EV_CLEAR_LAY: clear_layer(a); break;
+    case EV_EXT: ext_event(a, (f32)(e >> 16) * 8e-6f); break;
     case EV_UNLATCH: unlatch(); phys_down = 0; break;
     case EV_INST:
         if (a < NINST && a != cur_i) {
@@ -1714,7 +2011,7 @@ static void inst_touch(int i)
     r->b.isr = ISR;
     r->b.lfo = r->m.lfo;
     r->b.time = blk_time;
-    r->b.bpm = (f32)iclamp(st.glo[0], 40, 240);
+    r->b.bpm = tempo();
 }
 
 /* The instrument's block() for a part, if what the instrument holds is another part's numbers or its
@@ -1769,7 +2066,7 @@ static const Blk *lay_set(int part, int lay)
     l->b.isr = ISR;
     l->b.lfo = l->m.lfo;
     l->b.time = blk_time;
-    l->b.bpm = (f32)iclamp(st.glo[0], 40, 240);
+    l->b.bpm = tempo();
     l->b.step = r->adv == blkno ? 0.0f : (f32)CTRL * ISR;
     r->adv = blkno;
     r->owner = 0;                                /* (what the instrument holds is no part's now) */
@@ -1914,8 +2211,15 @@ static void block(f32 *L, f32 *R)
                 voices[i].part = (uint8_t)live;
                 voices[i].lay = 0;
             }
-    bpm = (f32)iclamp(st.glo[0], 40, 240);
-    dticks = bpm * (96.0f / 60.0f) * dt;
+    ext_fr_blk = ext_fr;                         /* (this control block's start, in frames) */
+    ext_fr += CTRL;
+    if (ext_on && (f32)(ext_fr_blk - ext_last) > SR * 0.5f) {   /* (the clock stopped coming: h1's own tempo again) */
+        ext_on = 0;
+        ext_corr = 0.0f;
+    }
+    bpm = tempo();
+    dticks = bpm * (96.0f / 60.0f) * dt * (ext_on ? 1.0f + ext_corr : 1.0f);
+    ext_pub = ext_on ? ext_bpm_v : 0.0f;
     beat_out = fractf(beat_out + dticks * (1.0f / 96.0f));
 
     blk_time = run_time;
@@ -1931,12 +2235,17 @@ static void block(f32 *L, f32 *R)
     }
     ip = &st.ip[cur_i];                          /* (LAYERS: an event may have changed the instrument in hand) */
     live = live_part();
+    if (ext_on)
+        ext_ph += dticks;                        /* (the phase moves with the sequencers) */
     if (pending_i < 0) {
-        if (st.seq[0] == SEQ_STEP) step_tick(dticks);
-        else loop_tick(dticks);
+        f32 sdt = dticks + ext_catch;            /* (a Start from a clock that landed a moment ago: made up now) */
+        ext_catch = 0.0f;
+        if (st.seq[0] == SEQ_STEP) step_tick(sdt);
+        else loop_tick(sdt);
         free_tick(dticks);
-        arp_tick(ip, dticks);
+        arp_tick(ip, sdt);
     }
+    clock_tick(dticks);                          /* (after the sequencers: a Start lands with its first notes) */
 
     kg = st.keys[2] ? onepole_k(0.004f * exp2fx((f32)st.keys[2] * 0.08f), SR / (f32)CTRL) : 1.0f;
     lay_hush_set();
@@ -1945,7 +2254,7 @@ static void block(f32 *L, f32 *R)
             if (voices[i].stage && voices[i].gate && voices[i].seq && lay_hush(voices[i].lay)) {
                 voices[i].gate = 0;
                 voices[i].stage = 4;
-                mout(0, voices[i].note, 0);
+                mout(0, voices[i].note, 0, MO_SEQ);
             }
     fast_rel = 0;
     if (vcap < NVOICE) {                         /* the CPU guard is in: what is letting go goes in a few ms */
@@ -2330,6 +2639,7 @@ void eng_render(int32_t *lr, uint32_t n)
         pos += take;
         have -= take;
         n -= take;
+        out_fr += take;                          /* (the frames handed out: where the next buffer starts) */
     }
 }
 
@@ -2376,6 +2686,12 @@ SMALL void eng_init(uint32_t sample_rate)
     nlev = 0;
     rec_forget();
     loop_pos = 0.0f;
+    clk_on = clk_run = clk_started = 0;         /* (the clock starts again with its first clock) */
+    clkq_w = clkq_r = 0;
+    ext_on = ext_start_due = 0;
+    ext_bpm_v = ext_corr = ext_catch = ext_ph = 0.0f;
+    ext_pub = 0.0f;
+    clk_ph = 0.0f;
     loop_held[0] = loop_held[1] = loop_held[2] = loop_held[3] = 0;
     latched[0] = latched[1] = latched[2] = latched[3] = 0;
     latched_midi[0] = latched_midi[1] = latched_midi[2] = latched_midi[3] = 0;
