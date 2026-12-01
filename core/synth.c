@@ -527,6 +527,41 @@ static int arp_ncur;
 static int arp_was;
 static const f32 RATE_TICKS[6] = {96.0f, 48.0f, 32.0f, 24.0f, 16.0f, 12.0f};
 
+/* (dougjberman's fork) The ARP's rhythm patterns, MODE ARP_PAT0 on: figures on RATE's grid, a step a RATE, with rests,
+ * long notes and accents, so the notes are syncopated rather than evenly spaced. A step: its note in the low nibble
+ * (1 the lowest note held, 2 the next and so on, past the last the lowest an octave up; AP_ALL everything held at
+ * once; 0 a rest, where what sounds lets go on its own time), its length in steps less one in bits 4-5, its accent
+ * in bits 6-7 (ARP_ACC: of the held note's velocity). Each pass of the figure goes an octave up, round RANGE. These
+ * figures are this fork's own. */
+#define ARP_PAT0 7
+#define AP(n, len, acc) ((uint8_t)((n) | ((len) - 1) << 4 | (acc) << 6))
+#define AP_ALL 15
+static const f32 ARP_ACC[4] = {0.55f, 0.7f, 0.85f, 1.0f};
+static const struct { uint8_t n; uint8_t s[16]; } ARP_PAT[] = {
+    /* TRESIL: the tresillo, 3 + 3 + 2, twice, the second time higher */
+    {16, {AP(1, 3, 3), 0, 0, AP(3, 3, 2), 0, 0, AP(2, 2, 2), 0,
+          AP(1, 3, 3), 0, 0, AP(4, 3, 2), 0, 0, AP(3, 2, 1), 0}},
+    /* CLAVE: son clave, 3-2 */
+    {16, {AP(1, 2, 3), 0, 0, AP(3, 2, 2), 0, 0, AP(2, 3, 2), 0,
+          0, 0, AP(3, 2, 3), 0, AP(4, 3, 2), 0, 0, 0}},
+    /* OFFBT: the low note on the beat, the chord off it */
+    {8, {AP(1, 2, 3), 0, AP(AP_ALL, 1, 2), 0, 0, AP(1, 1, 1), AP(AP_ALL, 1, 2), 0}},
+    /* GALLOP: long, short, short */
+    {8, {AP(1, 2, 3), 0, AP(2, 1, 1), AP(3, 1, 2), AP(1, 2, 3), 0, AP(2, 1, 1), AP(4, 1, 2)}},
+    /* DOTTED: dotted eighth and sixteenth */
+    {8, {AP(1, 3, 3), 0, 0, AP(2, 1, 1), AP(3, 3, 2), 0, 0, AP(2, 1, 1)}},
+    /* PUSH: the notes land ahead of the beat */
+    {16, {AP(1, 2, 3), 0, 0, AP(3, 2, 2), 0, 0, 0, AP(2, 3, 3),
+          0, 0, AP(4, 2, 2), 0, 0, 0, AP(3, 2, 3), 0}},
+    /* CHARL: the Charleston, the chord on one and the and of two, then a run */
+    {16, {AP(AP_ALL, 3, 3), 0, 0, 0, 0, 0, AP(AP_ALL, 2, 2), 0,
+          AP(1, 2, 2), 0, 0, AP(2, 1, 1), AP(3, 2, 2), 0, AP(1, 1, 1), 0}},
+    /* THREES: dotted eighths across the bar, three against four */
+    {16, {AP(1, 3, 3), 0, 0, AP(2, 3, 2), 0, 0, AP(3, 3, 2), 0,
+          0, AP(4, 3, 2), 0, 0, AP(2, 2, 3), 0, AP(3, 2, 1), 0}},
+};
+#define ARP_NPAT ((int)(sizeof ARP_PAT / sizeof ARP_PAT[0]))
+
 static void arp_take(int note, int on, int vel);  /* (the loop recorder, below) */
 
 static void arp_release(void)
@@ -553,6 +588,11 @@ static void arp_fire(const InstParams *ip, f32 len)
     uint8_t s[16], sv[16];
     int n = nheld, i, j, range = iclamp(ip->arp[2], 1, 4), total, idx = 0, mode = ip->arp[0];
     f32 gate = (f32)ip->arp[3] * 0.01f;
+    if (n && mode >= ARP_PAT0 && mode < ARP_PAT0 + ARP_NPAT &&
+        !ARP_PAT[mode - ARP_PAT0].s[arp_i % ARP_PAT[mode - ARP_PAT0].n]) {
+        arp_i++;                                 /* a pattern's rest: what sounds lets go on its own time */
+        return;
+    }
     arp_release();
     if (!n)
         return;
@@ -571,6 +611,20 @@ static void arp_fire(const InstParams *ip, f32 len)
             sv[j] = xv;
         }
     total = n * range;
+    if (mode >= ARP_PAT0 && mode < ARP_PAT0 + ARP_NPAT) {   /* (this fork) a rhythm pattern's step */
+        int pn = ARP_PAT[mode - ARP_PAT0].n, b = ARP_PAT[mode - ARP_PAT0].s[arp_i % pn], k = b & 15;
+        int oct = (arp_i / pn) % range, steps = (b >> 4 & 3) + 1;
+        f32 acc = ARP_ACC[b >> 6 & 3];
+        arp_i++;
+        for (i = 0; i < n; i++)
+            if (k == AP_ALL || i == (k - 1) % n) {
+                int note = s[i] + 12 * (oct + (k == AP_ALL ? 0 : (k - 1) / n));
+                if (note <= 127 && arp_ncur < 16)
+                    arp_play(note, iclamp((int)((f32)sv[i] * acc + 0.5f), 1, 127));
+            }
+        arp_off = len * (f32)steps * maxf(0.06f, gate);   /* (a long note: its steps; a full GATE: all of them) */
+        return;
+    }
     if (mode == 6) {                             /* CHORD: everything held, octave walking */
         int oct = arp_i % range;
         for (i = 0; i < n; i++) {

@@ -7,7 +7,7 @@ Works on both the original flash chip and the newer UC25HQ80. Uses fm1-base.
 > **dougjberman's fork of h1 0.4.0.** Jake Handy's h1 with MIDI clock and more MIDI filtering, for playing
 > with loopers and drum machines: a **MIDI OUT** page (what goes out, the knobs' CCs, MIDI clock out, thru) and a
 > **MIDI IN** page (follow an incoming clock and its Start and Stop, which channel's notes are taken, controllers on
-> or off), plus eight more scales. Everything else is h1 0.4.0. See
+> or off), eight rhythm patterns on the ARP and eight more scales. Everything else is h1 0.4.0. See
 > [This fork: MIDI OUT and MIDI IN](#this-fork-midi-out-and-midi-in).
 
 **USB audio and MIDI.** Over one USB cable the FM-1 is an audio input and a MIDI device, so you can
@@ -237,6 +237,24 @@ The settings are kept after h1's own in the saved state, so h1 0.4.0's own state
 settings off). A state saved by this fork on 0.3.0 brings its MIDI and MIDI IN pages over, its channel to
 CHAN. Going back to Jake's h1 from this fork starts h1's settings over (its loops are kept).
 
+**Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to eight patterns: figures with rests,
+long notes and accents, so the notes fall in a rhythm instead of evenly. Each step plays the lowest note held,
+the second, the third (past the last, the lowest an octave up), or everything held at once. RATE is the step
+(1/16: a 16-step figure is a bar), RANGE takes each pass of the figure an octave higher, round and back, and GATE
+shortens the notes (100 %: a long note lasts all its steps). The loop records them and MIDI OUT sends them like
+any arpeggio.
+
+| MODE | The figure (in sixteenths) |
+|------|---------------------------|
+| TRESIL | the tresillo, 3 + 3 + 2, twice, higher the second time |
+| CLAVE | son clave, 3-2 |
+| OFFBT | the low note on the beat, the whole chord off it |
+| GALLOP | long, short, short |
+| DOTTED | dotted eighth and sixteenth |
+| PUSH | notes landing ahead of the beat |
+| CHARL | the Charleston: the chord on one and the and of two, then a run |
+| THREES | dotted eighths across the bar, three against four |
+
 **More scales.** The KEYS page's SCALE also has MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC (double harmonic),
 HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.
 
@@ -248,7 +266,7 @@ HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.
 | ALGORITHM | One of the instrument's eight algorithms. Each keeps its own four knob settings |
 | KNOB 1–4 | Home screen: the instrument's four live modulations. Settings page: its four columns |
 | SELECT | Home screen: tempo. Settings page: next page. Writing steps: moves the cursor |
-| FX SEL ENV LFO GLO ARP SEQ | Open that settings page. Press it again, or HOME, to go back. SELECT goes on past SEQ to the MIDI and SETUP pages |
+| FX SEL ENV LFO GLO ARP SEQ | Open that settings page. Press it again, or HOME, to go back. SELECT goes on past SEQ to the MIDI, MIDI OUT, MIDI IN, SETUP and PLAY pages |
 | REC / PLAY | Loop: REC arms a take, again closes it, again overdubs. PLAY stops and starts it, and the loop is kept through a power-off. Step: REC turns step-write on and off, PLAY runs the pattern |
 | EDIT | Pins the knob strip on the home screen. On a settings page: back home with the strip up. Writing steps: leaves a rest |
 | OCT − / + | Octave, two each way. Press both for the middle octave |

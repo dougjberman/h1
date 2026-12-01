@@ -65,6 +65,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1midi
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/scales.c -o build/h1scales -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1scales
+# (this fork) the ARP's rhythm patterns, each against its figure written out apart from the table
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/arppat.c -o build/h1arppat -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1arppat
 # the MIDI IN page: an incoming clock followed (tempo, steps on their clocks for two minutes), Start, Stop, NOTES
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/clockin.c -o build/h1clockin -lm
