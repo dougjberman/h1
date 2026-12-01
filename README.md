@@ -7,7 +7,7 @@ Works on both the original flash chip and the newer UC25HQ80. Uses fm1-base.
 > **dougjberman's fork of h1 0.4.0.** Jake Handy's h1 with MIDI clock and more MIDI filtering, for playing
 > with loopers and drum machines: a **MIDI OUT** page (what goes out, the knobs' CCs, MIDI clock out, thru) and a
 > **MIDI IN** page (follow an incoming clock and its Start and Stop, which channel's notes are taken, controllers on
-> or off), eight rhythm patterns on the ARP and eight more scales. Everything else is h1 0.4.0. See
+> or off), fourteen rhythm patterns on the ARP and eight more scales. Everything else is h1 0.4.0. See
 > [This fork: MIDI OUT and MIDI IN](#this-fork-midi-out-and-midi-in).
 
 **USB audio and MIDI.** Over one USB cable the FM-1 is an audio input and a MIDI device, so you can
@@ -237,7 +237,7 @@ The settings are kept after h1's own in the saved state, so h1 0.4.0's own state
 settings off). A state saved by this fork on 0.3.0 brings its MIDI and MIDI IN pages over, its channel to
 CHAN. Going back to Jake's h1 from this fork starts h1's settings over (its loops are kept).
 
-**Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to eight patterns: figures with rests,
+**Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to fourteen patterns: figures with rests,
 long notes and accents, so the notes fall in a rhythm instead of evenly. Each step plays the lowest note held,
 the second, the third (past the last, the lowest an octave up), or everything held at once (a chord of more
 than two notes a little softer each, so it is as loud as two would be). RATE is the step
@@ -255,6 +255,12 @@ any arpeggio.
 | PUSH | notes landing ahead of the beat |
 | CHARL | the Charleston: the chord on one and the and of two, then a run |
 | THREES | dotted eighths across the bar, three against four |
+| SKANK | the bass on the beat, short chord stabs on the offbeats, a pickup note |
+| MONTU | a montuno: stabs, with single notes between them on the offbeats |
+| STRIDE | bass, chord, the other bass, chord |
+| HOUSE | piano-house stabs, 3 + 3 + 4 + 3 + 3, a note leading back round |
+| FUNK | short stabs with ghost notes of the root between |
+| BOSSA | the bass on one and three, the chord between, bossa nova's way |
 
 **More scales.** The KEYS page's SCALE also has MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC (double harmonic),
 HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.

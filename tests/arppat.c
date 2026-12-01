@@ -53,6 +53,12 @@ static const struct { const char *name, *steps; } FIG[] = {
     {"PUSH", "1..3...2..4...3."},
     {"CHARL", "A.....A.1..23.1."},
     {"THREES", "1..2..3..4..2.3."},
+    {"SKANK", "1.A...A31.A...A2"},
+    {"MONTU", "A..2A..3.A..2.A."},
+    {"STRIDE", "1.A.3.A."},
+    {"HOUSE", "A..A..A...A..A.2"},
+    {"FUNK", "A..1.1A..A.1A..4"},
+    {"BOSSA", "1..A..3.1.A.A.3."},
 };
 #define NFIG ((int)(sizeof FIG / sizeof FIG[0]))
 static const int HELD[3] = {60, 64, 67};
@@ -122,8 +128,8 @@ int main(void)
                 wrong++;
             if (k < 0 && note != HELD[0] + 12 * pass && note != HELD[1] + 12 * pass && note != HELD[2] + 12 * pass)
                 wrong++;
-            if (k >= 0 && mo[i][2] > acc_hi) acc_hi = mo[i][2];   /* (single notes: a stab's are lowered) */
-            if (k >= 0 && mo[i][2] < acc_lo) acc_lo = mo[i][2];
+            if (mo[i][2] > acc_hi) acc_hi = mo[i][2];
+            if (mo[i][2] < acc_lo) acc_lo = mo[i][2];
         }
         {
             int ons = 0, want_ons = 0;

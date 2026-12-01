@@ -558,7 +558,24 @@ static const struct { uint8_t n; uint8_t s[16]; } ARP_PAT[] = {
           AP(1, 2, 2), 0, 0, AP(2, 1, 1), AP(3, 2, 2), 0, AP(1, 1, 1), 0}},
     /* THREES: dotted eighths across the bar, three against four */
     {16, {AP(1, 3, 3), 0, 0, AP(2, 3, 2), 0, 0, AP(3, 3, 2), 0,
-          0, AP(4, 3, 2), 0, 0, AP(2, 2, 3), 0, AP(3, 2, 1), 0}},
+          0, AP(4, 3, 2), 0, 0, AP(2, 2, 3), 0, AP(3, 2, 1), 0}},    /* stabs and single notes together (the chord's notes each a little softer: chord_vel) */
+    /* SKANK: the bass on the beat, short stabs on the offbeats, a pickup note */
+    {16, {AP(1, 2, 3), 0, AP(AP_ALL, 1, 2), 0, 0, 0, AP(AP_ALL, 1, 2), AP(3, 1, 1),
+          AP(1, 2, 2), 0, AP(AP_ALL, 1, 2), 0, 0, 0, AP(AP_ALL, 1, 2), AP(2, 1, 1)}},
+    /* MONTU: a montuno, stabs and the notes between them on the offbeats */
+    {16, {AP(AP_ALL, 1, 3), 0, 0, AP(2, 1, 1), AP(AP_ALL, 1, 2), 0, 0, AP(3, 1, 1),
+          0, AP(AP_ALL, 1, 2), 0, 0, AP(2, 1, 1), 0, AP(AP_ALL, 2, 2), 0}},
+    /* STRIDE: bass, chord, the other bass, chord */
+    {8, {AP(1, 2, 3), 0, AP(AP_ALL, 1, 2), 0, AP(3, 2, 2), 0, AP(AP_ALL, 1, 2), 0}},
+    /* HOUSE: piano-house stabs, 3 + 3 + 4 + 3 + 3, a note to lead back round */
+    {16, {AP(AP_ALL, 2, 3), 0, 0, AP(AP_ALL, 2, 2), 0, 0, AP(AP_ALL, 2, 2), 0,
+          0, 0, AP(AP_ALL, 2, 3), 0, 0, AP(AP_ALL, 1, 2), 0, AP(2, 1, 1)}},
+    /* FUNK: short stabs with ghost notes of the root between */
+    {16, {AP(AP_ALL, 1, 3), 0, 0, AP(1, 1, 1), 0, AP(1, 1, 1), AP(AP_ALL, 1, 2), 0,
+          0, AP(AP_ALL, 1, 2), 0, AP(1, 1, 1), AP(AP_ALL, 2, 3), 0, 0, AP(4, 1, 1)}},
+    /* BOSSA: the bass on one and three, the chord between, bossa nova's way */
+    {16, {AP(1, 3, 3), 0, 0, AP(AP_ALL, 2, 2), 0, 0, AP(3, 2, 2), 0,
+          AP(1, 2, 3), 0, AP(AP_ALL, 2, 2), 0, AP(AP_ALL, 2, 2), 0, AP(3, 2, 1), 0}},
 };
 #define ARP_NPAT ((int)(sizeof ARP_PAT / sizeof ARP_PAT[0]))
 /* A stab of everything held (AP_ALL) with more than two notes: each note's velocity lowered so the chord sounds as
