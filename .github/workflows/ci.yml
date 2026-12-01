@@ -72,7 +72,11 @@ jobs:
           test -d ~/fw-AC79_AIoT_SDK
           echo "AC79_SDK=$HOME/fw-AC79_AIoT_SDK" >> "$GITHUB_ENV"
       - name: Build the firmware (a development build)
-        run: ./build.sh
+        run: |
+          set -o pipefail
+          ./build.sh 2>&1 | tee /tmp/build.log
+          # (dougjberman's fork) how much of the flash slot it takes, as a notice on the run
+          grep -E 'image [0-9]+ B' /tmp/build.log | sed 's/^/::notice title=h1.fwsc::/' || true
       # for reading a crash record: its pc and rets are addresses in this table
       - name: Hashes, and where every function is
         run: |
