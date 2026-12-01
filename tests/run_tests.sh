@@ -69,6 +69,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1scales
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/arppat.c -o build/h1arppat -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1arppat
+# (this fork) which voice a new note takes over: the quietest letting go
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/steal.c -o build/h1steal -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1steal
 # the MIDI IN page: an incoming clock followed (tempo, steps on their clocks for two minutes), Start, Stop, NOTES
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/clockin.c -o build/h1clockin -lm

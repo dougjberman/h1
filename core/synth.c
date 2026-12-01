@@ -417,12 +417,19 @@ static void voice_on_part(int note, int part, int seq, int lay, int vel)
     for (i = 0; i < NVOICE && !v && j < vcap; i++)     /* (past the CPU guard's cap: one is taken over instead) */
         if (!voices[i].stage)
             v = &voices[i];
-    if (!v && g < vcap) {                        /* (and with as many held as the cap, the oldest held one) */
-        uint32_t best = 0xFFFFFFFFu;
+    if (!v && g < vcap) {                        /* (and with as many held as the cap, the quietest let go one) */
+        f32 lo = 1e9f;
+        /* (dougjberman's fork) The quietest of the voices letting go, by its envelope and velocity, rather than the
+         * oldest: a voice taken over stops where it is, and the louder it still was the more that clicks. Notes let
+         * go together (all a loop held, at its end) are loud together; the oldest of them was often still the
+         * loudest, and several taken over at once crackled. */
         for (i = 0; i < NVOICE; i++)
-            if (voices[i].stage && !voices[i].gate && voices[i].stamp < best) {
-                best = voices[i].stamp;
-                v = &voices[i];
+            if (voices[i].stage && !voices[i].gate) {
+                f32 l = voices[i].env * voices[i].vamp;
+                if (l < lo || (l == lo && v && voices[i].stamp < v->stamp)) {
+                    lo = l;
+                    v = &voices[i];
+                }
             }
     }
     if (!v) {
@@ -1136,10 +1143,44 @@ static void loop_play_range(f32 a, f32 b)
     }
 }
 
+/* (dougjberman's fork) The loop comes round: what it still holds is let go, and its first notes start. With LAYERS
+ * the first notes go first: a note the loop held to its end and starts again on the downbeat takes its own voice
+ * again, as a note struck again anywhere else in the loop does, and only what the downbeat does not start again is
+ * let go after. Let go first (as h1 has it), the downbeat's notes took other voices, often the ones just let go,
+ * several at once with every layer the loop has: a crackle on the downbeat. MIDI out is as it was: every note the
+ * loop held is let go (a note-off) before the downbeat's note-ons. Without LAYERS, as h1 has it. */
+static void loop_wrap(int s, f32 b)
+{
+    uint32_t keep[NVOICE];
+    int i, n, lay = layers();
+    for (n = 0; n < NVOICE; n++) {               /* the voices the loop holds, and their notes out, off */
+        keep[n] = lay && voices[n].stage && voices[n].gate && voices[n].seq ? voices[n].stamp : 0u;
+        if (keep[n])
+            mout(0, voices[n].note, 0, MO_SEQ);
+    }
+    if (!lay)
+        loop_release();
+    for (i = 0; i < nlev; i++)
+        lev[i].on &= 0x7F;
+    if (s == LOOP_REC) {
+        loop_state = LOOP_PLAY;
+        rec_forget();
+        layers_close();
+    }
+    click_at = -1;
+    song_next();                                 /* SONG: the next part, as it comes round */
+    loop_play_range(0.0f, b);
+    for (n = 0; n < NVOICE; n++)                 /* what the downbeat did not start again: let go */
+        if (keep[n] && voices[n].stage && voices[n].gate && voices[n].seq && voices[n].stamp == keep[n]) {
+            voices[n].gate = 0;
+            voices[n].stage = 4;
+        }
+}
+
 static void loop_tick(f32 dticks)
 {
     f32 a, b;
-    int i, s = loop_state;
+    int s = loop_state;
     if (s != LOOP_REC && s != LOOP_PLAY && s != LOOP_DUB)
         return;
     a = loop_pos;
@@ -1153,17 +1194,7 @@ static void loop_tick(f32 dticks)
     click_run(b, s == LOOP_PLAY ? click_mode() == CLICK_ON : click_mode() != CLICK_OFF);
     if (b >= loop_len) {
         b -= loop_len;
-        loop_release();
-        for (i = 0; i < nlev; i++)
-            lev[i].on &= 0x7F;
-        if (s == LOOP_REC) {
-            loop_state = LOOP_PLAY;
-            rec_forget();
-            layers_close();
-        }
-        click_at = -1;
-        song_next();                             /* SONG: the next part, as it comes round */
-        loop_play_range(0.0f, b);
+        loop_wrap(s, b);
     }
     loop_pos = b;
 }
