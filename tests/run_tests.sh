@@ -73,6 +73,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1arppat
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/steal.c -o build/h1steal -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1steal
+# (this fork) the layer view pinned with a second of PLAY: the keys and SELECT with PLAY up, HOME puts it away
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/layview.c -o build/h1layview -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1layview
 # the MIDI IN page: an incoming clock followed (tempo, steps on their clocks for two minutes), Start, Stop, NOTES
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/clockin.c -o build/h1clockin -lm

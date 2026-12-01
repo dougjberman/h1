@@ -264,6 +264,12 @@ any arpeggio.
 | FUNK | short stabs with ghost notes of the root between |
 | BOSSA | the bass on one and three, the chord between, bossa nova's way |
 
+**The layer view, pinned.** Hold **PLAY** for a second (with LAYERS on) and the layer view stays up when you
+let go, so both hands are free: tap a key to mute its layer, hold a key a second to solo it, hold a key and turn
+SELECT for its level, hold a key and press REC to clear it. A line along the foot of the view scrolls through
+these. A quick tap of PLAY still stops and starts the loop; **HOME** (or any page's button) puts the view away.
+Holding PLAY for less than a second works as it always has: the view goes when PLAY is let go.
+
 **More scales.** The KEYS page's SCALE also has MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC (double harmonic),
 HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.
 

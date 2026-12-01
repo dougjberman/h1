@@ -22,6 +22,9 @@
   the quietest voice letting go rather than the oldest. At the loop's end every note it held is let go at once, still
   loud, and the downbeat's notes took several of those over together (tests/steal.c). With LAYERS, a note the loop
   holds to its end and strikes again on the downbeat keeps its own voice, as anywhere else in the loop.
+- The layer view pins: PLAY held a second, nothing else touched, and it stays once PLAY is let go, the keys and
+  SELECT working it with PLAY up; HOME or a page's button puts it away, a quick tap of PLAY is still the transport.
+  A scrolling line along its foot says what the keys do; toasts show over it (tests/layview.c).
 - HOME held is HUSH again, as in h1 (the 0.3.0 fork had moved it to a double tap).
 
 ## 0.4.0

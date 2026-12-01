@@ -296,9 +296,11 @@ static APART void set_instrument(int i)
     mark_dirty();
 }
 
+static void layview_close(void);
 static APART void open_page(int pg)
 {
     int i;
+    layview_close();                             /* (this fork: a pinned layer view goes) */
     if (page == pg)
         pg = PG_HOME;
     page = pg;
@@ -331,10 +333,19 @@ static APART void set_seq_mode(int m)
  * cleared. While the sequencer runs, PLAY stops it only on a quick tap with nothing else touched. */
 static const uint8_t WHITE_KEY[NLAYER] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 #define LV_SOLO_MS 800u
-static int lv_play, lv_used, lv_defer, lv_key = -1, lv_key_fired;
-static uint32_t lv_key_ms;
+/* (dougjberman's fork) PLAY held a second, nothing else touched: the view stays up once PLAY is let go (lv_pin), the
+ * keys and SELECT as with PLAY held, a hand free; HOME, or a page's button, puts it away. A tap of PLAY still starts
+ * and stops the loop. A line along its foot says what the keys do. */
+#define LV_PIN_MS 1000u
+static int lv_play, lv_used, lv_defer, lv_key = -1, lv_key_fired, lv_pin;
+static uint32_t lv_key_ms, lv_open_ms;
 
-static int layview_on(void) { return lv_play && (lv_used || now - btn_ms[H1_BTN_PLAY] > 250u); }
+static int layview_on(void) { return lv_play && st.seq[6] && (lv_pin || lv_used || now - btn_ms[H1_BTN_PLAY] > 250u); }
+static void layview_close(void)
+{
+    lv_pin = lv_play = lv_defer = 0;
+    lv_key = -1;
+}
 
 static int seq_running(void)
 {
@@ -474,6 +485,9 @@ static APART int layview_key(int key, int down)
 static APART void layview_hold(void)
 {
     Layer *l;
+    if (lv_play && !lv_pin && !lv_used && lv_key < 0 && st.seq[6] && (btn_held & (1u << H1_BTN_PLAY)) &&
+        now - btn_ms[H1_BTN_PLAY] > LV_PIN_MS)
+        lv_pin = 1;                              /* (this fork) PLAY held a second: the view stays */
     if (lv_key < 0 || lv_key_fired || now - lv_key_ms <= LV_SOLO_MS)
         return;
     lv_key_fired = 1;
@@ -518,8 +532,33 @@ static APART void draw_layview(void)
     int i;
     char b[4], b2[16];
     g_mode(G_PAINT);
-    g_rect(4.0f, 30.0f, 232.0f, 178.0f, 0.0f);
+    g_rect(4.0f, 30.0f, 232.0f, 192.0f, 0.0f);
     g_mode(G_MAX);
+    {   /* (this fork) what the keys do, along the foot: a marquee, still a moment when the view opens */
+        static const char *const LEG[5] = {"TAP KEY: MUTE", "HOLD KEY: SOLO", "KEY + SELECT: LEVEL", "KEY + REC: CLEAR",
+                                           "HOME: CLOSE"};
+        f32 wd[5], total = 0.0f, off, x;
+        int j, nl = lv_pin ? 5 : 4;
+        for (i = 0; i < nl; i++) {
+            wd[i] = g_text_w(LEG[i], 8.0f) + 22.0f;
+            total += wd[i];
+        }
+        off = maxf(0.0f, (f32)(now - lv_open_ms) * 0.001f - 1.4f) * 26.0f;
+        off -= total * (f32)ifloor(off / total);
+        x = 13.0f - off;
+        for (j = 0; j < 2 * nl; j++) {           /* twice round: the line never shows its end */
+            i = j % nl;
+            if (x + wd[i] > 0.0f && x < 240.0f) {
+                g_text(x, 204.0f, LEG[i], 8.0f, 1.0f, 0.55f, 0);
+                g_disc(x + wd[i] - 11.0f, 208.0f, 1.2f, 0.35f);
+            }
+            x += wd[i];
+        }
+        g_mode(G_PAINT);
+        g_rect(0.0f, 200.0f, 11.0f, 16.0f, 0.0f);
+        g_rect(229.0f, 200.0f, 11.0f, 16.0f, 0.0f);
+        g_mode(G_MAX);
+    }
     if (songp.n) {                               /* SONG: "SONG 2/4" playing, "SONG 4 PARTS" off */
         char *d = put_s(b2, "SONG ");
         if (songp.on)
@@ -727,7 +766,9 @@ SMALL void h1_button(int btn, int down)
         if (btn == H1_BTN_PLAY) {
             if (lv_defer && !lv_used && now - btn_ms[btn] < 600u)
                 eng_post(EV_PLAY, 0);
-            lv_play = lv_defer = 0;
+            if (!lv_pin)                         /* (this fork: pinned, the view stays) */
+                lv_play = 0;
+            lv_defer = 0;
             lv_key = -1;
         }
         /* a button with a hold does its tap on the way up, and only if the hold never fired */
@@ -740,6 +781,10 @@ SMALL void h1_button(int btn, int down)
         if (btn == H1_BTN_SEQ)
             open_page(PG_SEQ);
         if (btn == H1_BTN_HOME) {
+            if (lv_pin) {                        /* (this fork) a pinned layer view: put away, nothing else */
+                layview_close();
+                return;
+            }
             if (page == PG_HOME)
                 name_t = 0.0f;
             page = PG_HOME;
@@ -800,7 +845,9 @@ SMALL void h1_button(int btn, int down)
     case H1_BTN_LFO: open_page(PG_LFO); break;
     case H1_BTN_ARP: open_page(PG_ARP); break;
     case H1_BTN_PLAY:
-        lv_used = 0;
+        if (!lv_pin)
+            lv_open_ms = now;                    /* (the legend starts still) */
+        lv_used = 0;                             /* (pinned or not, a quick tap is the transport) */
         lv_key = -1;
         lv_play = st.seq[6];                     /* LAYERS: held, the layer view */
         lv_defer = lv_play && seq_running();     /* (running: it stops on the way up, if PLAY was only tapped) */
@@ -1581,8 +1628,10 @@ void ui_frame(uint32_t now_ms)
         draw_seq_mark();
         draw_toast();
     }
-    if (layview_on())
+    if (layview_on()) {
         draw_layview();
+        draw_toast();                            /* (this fork: over the view's legend, so MUTED, SOLO and VOL read) */
+    }
     draw_volume(dt);
     vis.fresh = 0;
     vis.enter += dt;
@@ -1600,7 +1649,7 @@ SMALL void ui_init(void)
     dirty = 0;                                   /* what is in RAM is what was loaded: nothing to save */
     btn_held = 0;                                /* (and no button is down) */
     ring_kind = 0;
-    lv_play = lv_defer = 0;
+    lv_play = lv_defer = lv_pin = 0;
     lv_key = -1;
     clear_all = 0;
     glob_held = -1;
