@@ -561,6 +561,17 @@ static const struct { uint8_t n; uint8_t s[16]; } ARP_PAT[] = {
           0, AP(4, 3, 2), 0, 0, AP(2, 2, 3), 0, AP(3, 2, 1), 0}},
 };
 #define ARP_NPAT ((int)(sizeof ARP_PAT / sizeof ARP_PAT[0]))
+/* A stab of everything held (AP_ALL) with more than two notes: each note's velocity lowered so the chord sounds as
+ * loud as two notes at that velocity would (notes of different pitches add in power, so n of them at gain g are
+ * g * sqrt(n / 2) of two), by vel_set's gain curve, 0.1 + 0.9 x^2 below 127. Three notes at 127 play at 113, four
+ * at 104, six at 92. */
+static int chord_vel(int vel, int n)
+{
+    f32 x = (f32)iclamp(vel, 1, 127) * (1.0f / 127.0f), g = vel >= 127 ? 1.0f : 0.1f + 0.9f * x * x;
+    g *= sqrtfx(2.0f / (f32)n);
+    x = g <= 0.1f ? 0.0f : sqrtfx((g - 0.1f) * (1.0f / 0.9f));
+    return iclamp((int)(x * 127.0f + 0.5f), 1, 127);
+}
 
 static void arp_take(int note, int on, int vel);  /* (the loop recorder, below) */
 
@@ -619,8 +630,11 @@ static void arp_fire(const InstParams *ip, f32 len)
         for (i = 0; i < n; i++)
             if (k == AP_ALL || i == (k - 1) % n) {
                 int note = s[i] + 12 * (oct + (k == AP_ALL ? 0 : (k - 1) / n));
+                int v = iclamp((int)((f32)sv[i] * acc + 0.5f), 1, 127);
+                if (k == AP_ALL && n > 2)
+                    v = chord_vel(v, n);
                 if (note <= 127 && arp_ncur < 16)
-                    arp_play(note, iclamp((int)((f32)sv[i] * acc + 0.5f), 1, 127));
+                    arp_play(note, v);
             }
         arp_off = len * (f32)steps * maxf(0.06f, gate);   /* (a long note: its steps; a full GATE: all of them) */
         return;

@@ -239,7 +239,8 @@ CHAN. Going back to Jake's h1 from this fork starts h1's settings over (its loop
 
 **Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to eight patterns: figures with rests,
 long notes and accents, so the notes fall in a rhythm instead of evenly. Each step plays the lowest note held,
-the second, the third (past the last, the lowest an octave up), or everything held at once. RATE is the step
+the second, the third (past the last, the lowest an octave up), or everything held at once (a chord of more
+than two notes a little softer each, so it is as loud as two would be). RATE is the step
 (1/16: a 16-step figure is a bar), RANGE takes each pass of the figure an octave higher, round and back, and GATE
 shortens the notes (100 %: a long note lasts all its steps). The loop records them and MIDI OUT sends them like
 any arpeggio.

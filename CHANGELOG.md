@@ -15,7 +15,8 @@
   fork on 0.3.0 brings its pages over.
 - Eight rhythm patterns on the ARP page's MODE, after CHORD: TRESIL, CLAVE, OFFBT, GALLOP, DOTTED, PUSH, CHARL and
   THREES. Figures on RATE's grid with rests, long notes and accents over the notes held (the lowest, the next, or
-  all at once); RANGE takes each pass an octave up. This fork's own figures (tests/arppat.c).
+  all at once); RANGE takes each pass an octave up. A stab of more than two notes plays each a little softer, so
+  the chord is as loud as two notes would be. This fork's own figures (tests/arppat.c).
 - Eight more scales on the KEYS page: MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC, HARMIN, MELMIN and HIRAJ.
 - HOME held is HUSH again, as in h1 (the 0.3.0 fork had moved it to a double tap).
 

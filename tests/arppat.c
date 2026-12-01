@@ -3,9 +3,11 @@
  * C, E and G held (over MIDI) at 120 BPM, RATE 1/16: each pattern played for two passes, and what goes out checked
  * against the figure written out here apart from synth.c's table: a note on each of its steps and none on a rest,
  * each step's note (1 the lowest held, 4 the lowest an octave up, A all three), the accents louder than the rest,
- * the second pass an octave up with RANGE 2, a long note held across its steps, and the page naming them all. */
+ * the second pass an octave up with RANGE 2, a long note held across its steps, and the page naming them all.
+ * A stab of everything held: two to six notes as loud together as two (each note's velocity lowered to match). */
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "../core/internal.h"
 #include "../core/h1.h"
 
@@ -120,8 +122,8 @@ int main(void)
                 wrong++;
             if (k < 0 && note != HELD[0] + 12 * pass && note != HELD[1] + 12 * pass && note != HELD[2] + 12 * pass)
                 wrong++;
-            if (mo[i][2] > acc_hi) acc_hi = mo[i][2];
-            if (mo[i][2] < acc_lo) acc_lo = mo[i][2];
+            if (k >= 0 && mo[i][2] > acc_hi) acc_hi = mo[i][2];   /* (single notes: a stab's are lowered) */
+            if (k >= 0 && mo[i][2] < acc_lo) acc_lo = mo[i][2];
         }
         {
             int ons = 0, want_ons = 0;
@@ -135,7 +137,7 @@ int main(void)
         }
         CHECK(bad == 0, "every note on the grid");
         CHECK(wrong == 0, "none on a rest, and each the figure's note, the second pass an octave up");
-        CHECK(acc_hi == 127 && acc_lo < 127, "accents: the strong steps at full, the others softer");
+        CHECK(acc_hi > acc_lo && acc_lo >= 60, "accents: the strong steps louder than the others, none faint");
         go(300);
     }
 
@@ -165,6 +167,38 @@ int main(void)
             CHECK(on && off && (double)(off - on) / step > (g ? 1.4 : 2.9) && (double)(off - on) / step < (g ? 1.6 : 3.1),
                   g ? "GATE 50 %: half its three steps" : "GATE 100 %: its three steps");
             go(300);
+        }
+    }
+
+    /* a stab of everything held: as loud as two notes, however many are held (CHARL's first step, accented) */
+    {
+        static const int MANY[6] = {48, 55, 60, 64, 67, 72};
+        InstParams *ip = &st.ip[st.inst];
+        int nh;
+        for (nh = 2; nh <= 6; nh++) {
+            int v = -1, same = 1, cnt = 0;
+            double g, pw;
+            ip->arp[0] = 13;                     /* CHARL */
+            ip->arp[2] = 1;
+            ip->arp[3] = 50;
+            nmo = 0;
+            for (i = 0; i < nh; i++)
+                h1_midi(0x90, (uint8_t)MANY[i], 127);
+            go(60);
+            for (i = 0; i < nmo; i++)
+                if ((mo[i][0] & 0xF0) == 0x90) {
+                    if (v >= 0 && mo[i][2] != v) same = 0;
+                    v = mo[i][2];
+                    cnt++;
+                }
+            for (i = nh - 1; i >= 0; i--)
+                h1_midi(0x80, (uint8_t)MANY[i], 0);
+            go(600);
+            g = v >= 127 ? 1.0 : 0.1 + 0.9 * (v / 127.0) * (v / 127.0);
+            pw = nh * g * g / 2.0;               /* the chord's power against two notes at full */
+            printf("  a stab of %d notes: each at %d, together %.2f dB from two at full\n", nh, v, 10.0 * log10(pw));
+            CHECK(cnt == nh && same, "every note held, at one velocity");
+            CHECK(nh == 2 ? v == 127 : (pw > 0.93 && pw < 1.07), "as loud as two notes at full (within 0.3 dB)");
         }
     }
 
