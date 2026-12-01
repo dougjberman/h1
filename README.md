@@ -240,21 +240,23 @@ CHAN. Going back to Jake's h1 from this fork starts h1's settings over (its loop
 **Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to fourteen patterns: figures with rests,
 long notes and accents, so the notes fall in a rhythm instead of evenly. Each step plays the lowest note held,
 the second, the third (past the last, the lowest an octave up), or everything held at once (a chord of more
-than two notes a little softer each, so it is as loud as two would be). RATE is the step
+than three notes a little softer each, so it is no louder than three would be). RATE is the step
 (1/16: a 16-step figure is a bar), RANGE takes each pass of the figure an octave higher, round and back, and GATE
 shortens the notes (100 %: a long note lasts all its steps). The loop records them and MIDI OUT sends them like
 any arpeggio.
 
 | MODE | The figure (in sixteenths) |
 |------|---------------------------|
+| *single notes* | |
 | TRESIL | the tresillo, 3 + 3 + 2, twice, higher the second time |
 | CLAVE | son clave, 3-2 |
-| OFFBT | the low note on the beat, the whole chord off it |
 | GALLOP | long, short, short |
 | DOTTED | dotted eighth and sixteenth |
 | PUSH | notes landing ahead of the beat |
-| CHARL | the Charleston: the chord on one and the and of two, then a run |
 | THREES | dotted eighths across the bar, three against four |
+| *chord stabs and single notes* | |
+| OFFBT | the low note on the beat, the whole chord off it |
+| CHARL | the Charleston: the chord on one and the and of two, then a run |
 | SKANK | the bass on the beat, short chord stabs on the offbeats, a pickup note |
 | MONTU | a montuno: stabs, with single notes between them on the offbeats |
 | STRIDE | bass, chord, the other bass, chord |

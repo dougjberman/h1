@@ -4,7 +4,7 @@
  * against the figure written out here apart from synth.c's table: a note on each of its steps and none on a rest,
  * each step's note (1 the lowest held, 4 the lowest an octave up, A all three), the accents louder than the rest,
  * the second pass an octave up with RANGE 2, a long note held across its steps, and the page naming them all.
- * A stab of everything held: two to six notes as loud together as two (each note's velocity lowered to match). */
+ * A stab of everything held: up to three notes as they are, four to six no louder together than three. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -47,12 +47,12 @@ static void go(int msec)
 static const struct { const char *name, *steps; } FIG[] = {
     {"TRESIL", "1..3..2.1..4..3."},
     {"CLAVE", "1..3..2...3.4..."},
-    {"OFFBT", "1.A..1A."},
     {"GALLOP", "1.231.24"},
     {"DOTTED", "1..23..2"},
     {"PUSH", "1..3...2..4...3."},
-    {"CHARL", "A.....A.1..23.1."},
     {"THREES", "1..2..3..4..2.3."},
+    {"OFFBT", "1.A..1A."},
+    {"CHARL", "A.....A.1..23.1."},
     {"SKANK", "1.A...A31.A...A2"},
     {"MONTU", "A..2A..3.A..2.A."},
     {"STRIDE", "1.A.3.A."},
@@ -176,7 +176,7 @@ int main(void)
         }
     }
 
-    /* a stab of everything held: as loud as two notes, however many are held (CHARL's first step, accented) */
+    /* a stab of everything held: no louder than three notes, however many are held (CHARL's first step, accented) */
     {
         static const int MANY[6] = {48, 55, 60, 64, 67, 72};
         InstParams *ip = &st.ip[st.inst];
@@ -184,7 +184,7 @@ int main(void)
         for (nh = 2; nh <= 6; nh++) {
             int v = -1, same = 1, cnt = 0;
             double g, pw;
-            ip->arp[0] = 13;                     /* CHARL */
+            ip->arp[0] = (uint8_t)(7 + 7);       /* CHARL */
             ip->arp[2] = 1;
             ip->arp[3] = 50;
             nmo = 0;
@@ -201,10 +201,10 @@ int main(void)
                 h1_midi(0x80, (uint8_t)MANY[i], 0);
             go(600);
             g = v >= 127 ? 1.0 : 0.1 + 0.9 * (v / 127.0) * (v / 127.0);
-            pw = nh * g * g / 2.0;               /* the chord's power against two notes at full */
-            printf("  a stab of %d notes: each at %d, together %.2f dB from two at full\n", nh, v, 10.0 * log10(pw));
+            pw = nh * g * g / (nh < 3 ? nh : 3.0);   /* the chord's power against as many at full, up to three */
+            printf("  a stab of %d notes: each at %d, together %.2f dB from three at full\n", nh, v, 10.0 * log10(pw));
             CHECK(cnt == nh && same, "every note held, at one velocity");
-            CHECK(nh == 2 ? v == 127 : (pw > 0.93 && pw < 1.07), "as loud as two notes at full (within 0.3 dB)");
+            CHECK(nh <= 3 ? v == 127 : (pw > 0.93 && pw < 1.07), "up to three at full; more, as loud as three (within 0.3 dB)");
         }
     }
 

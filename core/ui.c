@@ -26,9 +26,10 @@
 
 /* ---- pages ------------------------------------------------------------------------------ */
 static const char *const O_ARPMODE[] = {"OFF", "UP", "DOWN", "UPDN", "RAND", "ORDER", "CHORD",
-                                        /* (this fork) the rhythm patterns: synth.c ARP_PAT */
-                                        "TRESIL", "CLAVE", "OFFBT", "GALLOP", "DOTTED", "PUSH", "CHARL", "THREES",
-                                        "SKANK", "MONTU", "STRIDE", "HOUSE", "FUNK", "BOSSA"};
+                                        /* (this fork) the rhythm patterns, synth.c ARP_PAT: single notes, */
+                                        "TRESIL", "CLAVE", "GALLOP", "DOTTED", "PUSH", "THREES",
+                                        /* then chord stabs with single notes */
+                                        "OFFBT", "CHARL", "SKANK", "MONTU", "STRIDE", "HOUSE", "FUNK", "BOSSA"};
 static const char *const O_RATE[] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char *const O_SHAPE[] = {"SINE", "TRI", "RAMP", "SQR", "STEP", "DRIFT"};
 static const char *const O_TARGET[] = {"PITCH", "K1", "K2", "K3", "K4", "LEVEL", "PAN"};
