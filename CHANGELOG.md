@@ -2,6 +2,10 @@
 
 ## Unreleased (fork: Bluetooth MIDI)
 
+- (dougjberman's build) MIDI clock out is sent from fm1-base's 1 kHz tick, each pulse when it is due, instead of from
+  the render, which runs ahead in 5.8 ms bursts: every gap between pulses within a millisecond of the tempo's (it was
+  up to 3.4 ms off at 120 BPM), for followers that time the gaps, such as the original Pigtronix Infinity, whose loop
+  wobbled in pitch with the old clock (tests/clocktimer.c).
 - (dougjberman's build) The MIDI IN page, after the MIDI page: CLOCK (follow an incoming clock's tempo), START
   (follow Start, Continue, Stop), NOTES (ALL, a channel, OFF) and THRU (pass the clock and transport on). Kept in
   st.seq[7], the state's one unused byte, so 0.3.0 still reads the state. Clocks are timed where they land

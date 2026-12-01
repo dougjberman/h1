@@ -15,6 +15,9 @@ void app_splash(void);                   /* instrument comes up */
 /* Bluetooth at power-on: as the MIDI page's BT was left (app_init has loaded the state by then) */
 int h1_bluetooth(void);
 #define APP_BLE_AT_BOOT (h1_bluetooth())
+/* the 1 kHz tick: MIDI clock pulses sent when they are due (h1_clock_tick), not in the render's bursts */
+#define APP_TICK
+void app_tick(void);
 
 /* the store: the saved state, the platform's panel calibration and the loop recorder's loop. Each object is an
  * A/B pair of 4 KiB sectors, written by the platform's storage (CRC, a torn write leaves the copy before in

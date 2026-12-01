@@ -62,6 +62,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1scales
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/clockin.c -o build/h1clockin -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1clockin
+# MIDI clock out by the port's timer: every gap within a millisecond, none lost (the render alone was up to a buffer off)
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/clocktimer.c -o build/h1clocktimer -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1clocktimer
 # (dougjberman's fork) the Bluetooth firmware leaves PLUNK out (H1_NO_PLUNK): the core's tests on fifteen instruments
 for t in knobs v022 ninth midi clockin; do
     "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \

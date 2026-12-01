@@ -273,3 +273,6 @@ int h1_loop_dirty(void) { return eng_loop_gen() != loop_saved_gen && !eng_loop_t
 void h1_loop_saved(void) { loop_saved_gen = loop_given_gen; }
 void h1_midi_out(void (*fn)(uint8_t status, uint8_t d1, uint8_t d2)) { eng_midi_fn = fn; }
 int h1_bluetooth(void) { return st.midi[3] == 0; }
+void h1_clock_timer(int on) { eng_clock_timer(on); }
+void h1_render_time(uint32_t now24) { eng_render_time(now24); }
+void h1_clock_tick(uint32_t now24) { eng_clock_tick(now24); }

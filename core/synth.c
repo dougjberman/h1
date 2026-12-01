@@ -189,6 +189,52 @@ static f32 tempo(void) { return ext_on ? ext_bpm_v : (f32)iclamp(st.glo[0], 40, 
  * start (a take, PLAY), a clock at once for the downbeat, Stop when they stop; the clock runs on between, as
  * the spec has it. A real-time message goes ahead of the notes: the port sends it whenever its queue has a
  * slot (app.c). In ticks of 96 a quarter: a clock every 4. ------------------------------------------------ */
+/* The clock's pulses by the port's timer (h1_clock_timer, the FM-1: fm1-base's 1 kHz app_tick). The render works a
+ * buffer of sound out ahead of time, in a burst, so a pulse sent from it leaves when the burst runs, not when it is due:
+ * up to a buffer (5.8 ms) early or late against its neighbours, and a follower that times the gaps (a looper that
+ * keeps its loop's length to the clock: the Pigtronix Infinity) wobbles with it. So the render only works out when
+ * each pulse falls (the frame inside its control block where the count of ticks passes the next 4, put on the port's
+ * 24 MHz clock from where this buffer started: h1_render_time) and queues that time; the timer sends each pulse when
+ * its time comes, within a millisecond, and Bluetooth stamps it then. Start and Stop still go at once from the render,
+ * ahead of the notes they start. Without a timer (the simulators, the tests) the render sends them itself, as before. */
+#define CLKQ 16u
+static volatile uint32_t clkq_t[CLKQ];           /* when each queued pulse is due, 24 MHz ticks */
+static volatile uint32_t clkq_w, clkq_r;         /* written by the render, read by the timer */
+static volatile uint8_t clkq_flush;              /* the render asks the timer to drop what is queued (clock off) */
+static uint8_t clk_by_timer;                     /* the port sends the pulses from its timer */
+static uint32_t anchor_t, anchor_fr, out_fr;     /* the buffer's first frame: its time and its count; frames out */
+void eng_clock_timer(int on) { clk_by_timer = (uint8_t)(on != 0); }
+void eng_render_time(uint32_t now24)
+{
+    anchor_t = now24;
+    anchor_fr = out_fr;
+}
+static void pulse_at(uint32_t frame)             /* a pulse that falls on this frame of the render */
+{
+    uint32_t w = clkq_w;
+    if (w - clkq_r >= CLKQ)
+        return;                                  /* (the timer has stopped: nothing to keep) */
+    clkq_t[w % CLKQ] = anchor_t + (uint32_t)((f32)(int32_t)(frame - anchor_fr) * (24000000.0f / SR));
+    clkq_w = w + 1u;
+}
+void eng_clock_tick(uint32_t now24)
+{
+    void (*fn)(uint8_t, uint8_t, uint8_t) = eng_midi_fn;
+    uint32_t r = clkq_r, n = 0;
+    if (clkq_flush) {
+        clkq_flush = 0;
+        clkq_r = clkq_w;
+        return;
+    }
+    while (r != clkq_w && (int32_t)(now24 - clkq_t[r % CLKQ]) >= 0 && n < 8u) {
+        if (fn)
+            fn(0xF8u, 0u, 0u);
+        r++;
+        n++;
+    }
+    clkq_r = r;
+}
+
 static f32 clk_ph;                               /* ticks since the last clock, 0..4 */
 static int clk_on, clk_run;                      /* the clock is going; the transport as last sent (+START) */
 static int clk_started;                          /* a Start (and its downbeat clock) went out in this control block */
@@ -198,6 +244,14 @@ static void rt_out(uint8_t b)
     void (*fn)(uint8_t, uint8_t, uint8_t) = eng_midi_fn;
     if (fn)
         fn(b, 0u, 0u);
+}
+/* a pulse at this fraction (0..1) of the control block: queued for the timer at its time, or sent now */
+static void pulse(f32 at)
+{
+    if (clk_by_timer)
+        pulse_at(ext_fr_blk + (uint32_t)((at < 0.0f ? 0.0f : at > 1.0f ? 1.0f : at) * (f32)CTRL));
+    else
+        rt_out(0xF8u);
 }
 /* +START: Start when the loop or the steps have just started, Stop when they have stopped. Called before any note
  * goes out (mout) and at every control block (clock_tick), so a Start is ahead of the notes it starts: the loop's
@@ -213,7 +267,7 @@ static void clock_transport(void)
     clk_run = run;
     if (run) {                                   /* Start, and its downbeat: the next clock is beat one */
         rt_out(0xFA);
-        rt_out(0xF8);
+        pulse(0.0f);
         clk_ph = 0.0f;
         clk_on = clk_started = 1;
     } else
@@ -226,6 +280,8 @@ static void clock_tick(f32 dticks)
     if (mode == MC_OFF || !eng_midi_fn) {
         if (clk_run && eng_midi_fn)
             rt_out(0xFC);                        /* (turned off while the transport ran: the follower stops too) */
+        if (clk_on && clk_by_timer)
+            clkq_flush = 1;                      /* (and no pulse still queued goes after it) */
         clk_on = clk_run = clk_started = 0;
         return;
     }
@@ -241,16 +297,17 @@ static void clock_tick(f32 dticks)
     if (!clk_on) {                               /* switched on: the first clock now */
         clk_on = 1;
         clk_ph = 0.0f;
-        rt_out(0xF8);
+        pulse(0.0f);
         return;
     }
-    clk_ph += dticks;
-    if (clk_ph >= 4.0f) {                        /* (at 240 BPM a clock is 14 control blocks: one at most a block) */
-        clk_ph -= 4.0f;
+    if (clk_ph + dticks >= 4.0f) {               /* (at 240 BPM a clock is 14 control blocks: one at most a block) */
+        f32 at = dticks > 0.0f ? (4.0f - clk_ph) / dticks : 0.0f;   /* where in this block it falls */
+        clk_ph += dticks - 4.0f;
         if (clk_ph >= 4.0f)
             clk_ph = 0.0f;
-        rt_out(0xF8);
-    }
+        pulse(at);
+    } else
+        clk_ph += dticks;
 }
 
 void dsp_init(void)
@@ -2166,6 +2223,7 @@ void eng_render(int32_t *lr, uint32_t n)
         pos += take;
         have -= take;
         n -= take;
+        out_fr += take;                          /* (the frames handed out: where the next buffer starts) */
     }
 }
 
@@ -2213,6 +2271,7 @@ SMALL void eng_init(uint32_t sample_rate)
     rec_forget();
     loop_pos = 0.0f;
     clk_on = clk_run = clk_started = 0;         /* (the clock starts again with its first clock) */
+    clkq_w = clkq_r = 0;
     ext_on = ext_start_due = 0;
     ext_bpm_v = ext_corr = ext_catch = ext_ph = 0.0f;
     ext_pub = 0.0f;

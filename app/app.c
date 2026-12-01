@@ -488,6 +488,9 @@ void app_init(void)
     h1_init(44100);
     h1_while_drawing(send_some);
     h1_midi_out(midi_send);
+#ifndef PLAT_HOST
+    h1_clock_timer(1);                                      /* (app_tick sends the clock's pulses) */
+#endif
     h1_usb_host_fn(usb_host);
 #if TWO_CORES
     if (plat_cpu2_set(1) == 0)                              /* (app_init is the one moment it can start) */
@@ -520,6 +523,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     float m = held < 0 ? (float)master_q12 * (1.0f / 4096.0f) : p * p;
     float gain = m * m;                                     /* and the square of that: MASTER's curve on the FM-1 */
     uint32_t i, t0 = plat_ticks24(), us;
+    h1_render_time(t0);                                     /* (where this buffer starts, for the clock's pulses) */
     h1_render(lr, n);                                       /* 24-bit, already limited */
     for (i = 0; i < n; i++) {
         gain_now += (gain - gain_now) * 0.004f;             /* ~5 ms: turning MASTER does not click */
@@ -550,6 +554,16 @@ static void bluetooth_follow(void)
             plat_ble_enable(on);
         was = on;
     }
+}
+
+/* fm1-base's 1 kHz tick, in the timer interrupt: the MIDI clock's pulses that are due go now, each within a
+ * millisecond of its time (h1_clock_timer). The device only: the host simulator's 24 MHz clock is the computer's,
+ * not its simulated time, so there the render sends them, as it always did. */
+void app_tick(void)
+{
+#ifndef PLAT_HOST
+    h1_clock_tick(plat_ticks24());
+#endif
 }
 
 void app_frame(void)

@@ -344,6 +344,9 @@ void eng_midi_cc(uint8_t cc, uint8_t v);         /* a CC out on the MIDI page's 
 void eng_midi_all_off(void);                     /* CC 123 out on the page's channel (before the channel or SEND changes) */
 void eng_ext_post(int what, uint32_t age_us);    /* main loop: a clock (EXT_CLOCK) or Start, Continue, Stop came in age_us ago */
 f32 eng_ext_bpm(void);                           /* main loop: the tempo followed from an incoming clock, 0 while none */
+void eng_clock_timer(int on);                    /* h1_clock_timer */
+void eng_render_time(uint32_t now24);            /* h1_render_time */
+void eng_clock_tick(uint32_t now24);             /* h1_clock_tick */
 /* the loop, saved apart from the state (h1_loop): main loop */
 const uint8_t *eng_loop_blob(uint32_t *size);    /* the loop as saved, in place (h1_loop) */
 int eng_loop_load(const uint8_t *b, uint32_t n);
