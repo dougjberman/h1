@@ -51,6 +51,10 @@ static const struct { const char *name, *steps; } FIG[] = {
     {"DOTTED", "1..23..2"},
     {"PUSH", "1..3...2..4...3."},
     {"THREES", "1..2..3..4..2.3."},
+    {"CINQUI", "1.23.24."},
+    {"RUMBA", "1..3...2..3.4..."},
+    {"BEMBE", "1.2.32.4.3.2"},
+    {"BAIAO", "1..33...1..34.3."},
     {"OFFBT", "1.A..1A."},
     {"CHARL", "A.....A.1..23.1."},
     {"SKANK", "1.A...A31.A...A2"},
@@ -59,6 +63,10 @@ static const struct { const char *name, *steps; } FIG[] = {
     {"HOUSE", "A..A..A...A..A.2"},
     {"FUNK", "A..1.1A..A.1A..4"},
     {"BOSSA", "1..A..3.1.A.A.3."},
+    {"GARAGE", "1..A..A...1A..A."},
+    {"ONEDROP", "..A...A.1.A...A."},
+    {"CUMBIA", "1...A.3.1...A.A."},
+    {"DISCO", "1.4.A.4.1.4.A.41"},
 };
 #define NFIG ((int)(sizeof FIG / sizeof FIG[0]))
 static const int HELD[3] = {60, 64, 67};
@@ -103,6 +111,8 @@ int main(void)
         CHECK(n0 >= 0, FIG[f].name);
         if (n0 < 0)
             continue;
+        for (s = 0; FIG[f].steps[s] == '.'; s++)  /* (a figure starting on a rest, ONEDROP: its start before its first note) */
+            t0 -= (uint32_t)(step + 0.5);
         for (i = n0; i < nmo; i++) {
             int st_i, want, note = mo[i][1], k;
             double at;
@@ -184,7 +194,9 @@ int main(void)
         for (nh = 2; nh <= 6; nh++) {
             int v = -1, same = 1, cnt = 0;
             double g, pw;
-            ip->arp[0] = (uint8_t)(7 + 7);       /* CHARL */
+            for (f = 0; strcmp(FIG[f].name, "CHARL"); f++)
+                ;
+            ip->arp[0] = (uint8_t)(7 + f);       /* CHARL */
             ip->arp[2] = 1;
             ip->arp[3] = 50;
             nmo = 0;

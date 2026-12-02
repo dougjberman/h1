@@ -7,7 +7,7 @@ Works on both the original flash chip and the newer UC25HQ80. Uses fm1-base.
 > **dougjberman's fork of h1 0.4.0.** Jake Handy's h1 with MIDI clock and more MIDI filtering, for playing
 > with loopers and drum machines: a **MIDI OUT** page (what goes out, the knobs' CCs, MIDI clock out, thru) and a
 > **MIDI IN** page (follow an incoming clock and its Start and Stop, which channel's notes are taken, controllers on
-> or off), fourteen rhythm patterns on the ARP and eight more scales. Everything else is h1 0.4.0. See
+> or off), twenty-two rhythm patterns on the ARP and eight more scales. Everything else is h1 0.4.0. See
 > [This fork: MIDI OUT and MIDI IN](#this-fork-midi-out-and-midi-in).
 
 **USB audio and MIDI.** Over one USB cable the FM-1 is an audio input and a MIDI device, so you can
@@ -226,7 +226,7 @@ The settings are kept after h1's own in the saved state, so h1 0.4.0's own state
 settings off). A state saved by this fork on 0.3.0 brings its MIDI and MIDI IN pages over, its channel to
 CHAN. Going back to Jake's h1 from this fork starts h1's settings over (its loops are kept).
 
-**Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to fourteen patterns: figures with rests,
+**Rhythm patterns on the ARP.** The ARP page's MODE goes on past CHORD to twenty-two patterns: figures with rests,
 long notes and accents, so the notes fall in a rhythm instead of evenly. Each step plays the lowest note held,
 the second, the third (past the last, the lowest an octave up), or everything held at once (a chord of more
 than three notes a little softer each, so it is no louder than three would be). RATE is the step
@@ -243,6 +243,10 @@ any arpeggio.
 | DOTTED | dotted eighth and sixteenth |
 | PUSH | notes landing ahead of the beat |
 | THREES | dotted eighths across the bar, three against four |
+| CINQUI | the Cuban cinquillo: long, short, long, short, long |
+| RUMBA | rumba clave, 3-2: son clave with its third note a sixteenth late |
+| BEMBE | the West African bell, seven strokes in twelve (a 12/8 bar with RATE 1/16T or 1/8T) |
+| BAIAO | baiao: dotted eighth, sixteenth, quarter; the root, then the fifth twice |
 | *chord stabs and single notes* | |
 | OFFBT | the low note on the beat, the whole chord off it |
 | CHARL | the Charleston: the chord on one and the and of two, then a run |
@@ -252,6 +256,10 @@ any arpeggio.
 | HOUSE | piano-house stabs, 3 + 3 + 4 + 3 + 3, a note leading back round |
 | FUNK | short stabs with ghost notes of the root between |
 | BOSSA | the bass on one and three, the chord between, bossa nova's way |
+| GARAGE | UK two-step: the bass skipping beat three, stabs on the offbeats |
+| ONEDROP | reggae's one drop: nothing on one, the bass on three, a stab on every and |
+| CUMBIA | the bass on one, the and of two and three, the chord chopped on two and four |
+| DISCO | the root and its octave in eighths, the chord on two and four |
 
 **The layer view, pinned.** Hold **PLAY** for a second (with LAYERS on) and the layer view stays up when you
 let go, so both hands are free: tap a key to mute its layer, hold a key a second to solo it, hold a key and turn

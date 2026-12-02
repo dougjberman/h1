@@ -564,6 +564,16 @@ static const struct { uint8_t n; uint8_t s[16]; } ARP_PAT[] = {
     /* THREES: dotted eighths across the bar, three against four */
     {16, {AP(1, 3, 3), 0, 0, AP(2, 3, 2), 0, 0, AP(3, 3, 2), 0,
           0, AP(4, 3, 2), 0, 0, AP(2, 2, 3), 0, AP(3, 2, 1), 0}},
+    /* CINQUI: the cinquillo, long-short-long-short-long */
+    {8, {AP(1, 2, 3), 0, AP(2, 1, 1), AP(3, 2, 2), 0, AP(2, 1, 1), AP(4, 2, 2), 0}},
+    /* RUMBA: rumba clave, 3-2: son clave with its third note a sixteenth late */
+    {16, {AP(1, 3, 3), 0, 0, AP(3, 3, 2), 0, 0, 0, AP(2, 3, 3),
+          0, 0, AP(3, 2, 3), 0, AP(4, 3, 2), 0, 0, 0}},
+    /* BEMBE: the West African bell, seven strokes in twelve (a 12/8 bar on a triplet RATE) */
+    {12, {AP(1, 2, 3), 0, AP(2, 2, 1), 0, AP(3, 1, 2), AP(2, 2, 1), 0, AP(4, 2, 2), 0, AP(3, 2, 1), 0, AP(2, 1, 2)}},
+    /* BAIAO: baiao's dotted eighth, sixteenth, quarter: the root, then the fifth twice */
+    {16, {AP(1, 3, 3), 0, 0, AP(3, 1, 2), AP(3, 4, 2), 0, 0, 0,
+          AP(1, 3, 3), 0, 0, AP(3, 1, 2), AP(4, 2, 2), 0, AP(3, 2, 1), 0}},
     /* chord stabs and single notes together (a stab's notes softer past three: chord_vel) */
     /* OFFBT: the low note on the beat, the chord off it */
     {8, {AP(1, 2, 3), 0, AP(AP_ALL, 1, 2), 0, 0, AP(1, 1, 1), AP(AP_ALL, 1, 2), 0}},
@@ -587,6 +597,18 @@ static const struct { uint8_t n; uint8_t s[16]; } ARP_PAT[] = {
     /* BOSSA: the bass on one and three, the chord between, bossa nova's way */
     {16, {AP(1, 3, 3), 0, 0, AP(AP_ALL, 2, 2), 0, 0, AP(3, 2, 2), 0,
           AP(1, 2, 3), 0, AP(AP_ALL, 2, 2), 0, AP(AP_ALL, 2, 2), 0, AP(3, 2, 1), 0}},
+    /* GARAGE: UK two-step, the bass skipping beat three, stabs on the offbeats */
+    {16, {AP(1, 2, 3), 0, 0, AP(AP_ALL, 1, 2), 0, 0, AP(AP_ALL, 2, 2), 0,
+          0, 0, AP(1, 2, 3), AP(AP_ALL, 1, 2), 0, 0, AP(AP_ALL, 1, 2), 0}},
+    /* ONEDROP: reggae's one drop, nothing on one, the bass on three, stabs on every and */
+    {16, {0, 0, AP(AP_ALL, 1, 2), 0, 0, 0, AP(AP_ALL, 1, 2), 0,
+          AP(1, 2, 3), 0, AP(AP_ALL, 1, 2), 0, 0, 0, AP(AP_ALL, 1, 2), 0}},
+    /* CUMBIA: the bass on one, the and of two and three, the chord chopped on two and four */
+    {16, {AP(1, 3, 3), 0, 0, 0, AP(AP_ALL, 1, 2), 0, AP(3, 1, 1), 0,
+          AP(1, 3, 3), 0, 0, 0, AP(AP_ALL, 1, 2), 0, AP(AP_ALL, 1, 1), 0}},
+    /* DISCO: the root and its octave in eighths, the chord on two and four */
+    {16, {AP(1, 1, 3), 0, AP(4, 1, 2), 0, AP(AP_ALL, 1, 3), 0, AP(4, 1, 2), 0,
+          AP(1, 1, 3), 0, AP(4, 1, 2), 0, AP(AP_ALL, 1, 3), 0, AP(4, 1, 2), AP(1, 1, 1)}},
 };
 #define ARP_NPAT ((int)(sizeof ARP_PAT / sizeof ARP_PAT[0]))
 /* A stab of everything held (AP_ALL) with more than three notes: each note's velocity lowered so the chord sounds

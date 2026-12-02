@@ -28,8 +28,10 @@
 static const char *const O_ARPMODE[] = {"OFF", "UP", "DOWN", "UPDN", "RAND", "ORDER", "CHORD",
                                         /* (this fork) the rhythm patterns, synth.c ARP_PAT: single notes, */
                                         "TRESIL", "CLAVE", "GALLOP", "DOTTED", "PUSH", "THREES",
+                                        "CINQUI", "RUMBA", "BEMBE", "BAIAO",
                                         /* then chord stabs with single notes */
-                                        "OFFBT", "CHARL", "SKANK", "MONTU", "STRIDE", "HOUSE", "FUNK", "BOSSA"};
+                                        "OFFBT", "CHARL", "SKANK", "MONTU", "STRIDE", "HOUSE", "FUNK", "BOSSA",
+                                        "GARAGE", "ONEDROP", "CUMBIA", "DISCO"};
 static const char *const O_RATE[] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char *const O_SHAPE[] = {"SINE", "TRI", "RAMP", "SQR", "STEP", "DRIFT"};
 static const char *const O_TARGET[] = {"PITCH", "K1", "K2", "K3", "K4", "LEVEL", "PAN"};
@@ -73,7 +75,7 @@ const PageDef pages[NPAGE] = {
              {"DEPTH", PK_PCT, 100, 0, 0, 0}, {"TO", PK_ENUM, 6, 0, 0, O_TARGET}}},
     {"GLOBAL", {{"TEMPO", PK_INT, 240, 40, 0, 0}, {"SWING", PK_PCT, 100, 0, 0, 0},
                 {"TUNE", PK_PCT, 100, 0, -50, 0}, {"BRIGHT", PK_PCT, 100, 20, 0, 0}}},
-    {"ARP", {{"MODE", PK_ENUM, 20, 0, 0, O_ARPMODE}, {"RATE", PK_ENUM, 5, 0, 0, O_RATE},
+    {"ARP", {{"MODE", PK_ENUM, 28, 0, 0, O_ARPMODE}, {"RATE", PK_ENUM, 5, 0, 0, O_RATE},
              {"RANGE", PK_INT, 4, 1, 0, 0}, {"GATE", PK_PCT, 100, 5, 0, 0}}},
     {"SEQ", {{"MODE", PK_ENUM, 1, 0, 0, O_SEQMODE}, {"BARS", PK_ENUM, 7, 0, 0, O_BARS},
              {"METER", PK_ENUM, 4, 0, 0, O_METER}, {"SNAP", PK_ENUM, 2, 0, 0, O_QUANT}}},
