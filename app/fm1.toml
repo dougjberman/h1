@@ -19,6 +19,11 @@ vendored = ["hw/"]
 cpu2 = true
 cpu2_fallback = true
 ble = false
+# (dougjberman's fork) each audio half rendered a block ahead (fm1-base FM1B_AUDIO_AHEAD, implies audio_aside): a render
+# may take up to two halves' time without a dropout. A loop of six layers on six instruments ran 54 % on average but
+# 6.7 ms at its worst against 5.8: the instruments' code and recordings crowd the flash cache the two cores share, and
+# a block now and then runs long. 5.8 ms more latency, 2 KB of RAM. (app_render times the clock's pulses a block on.)
+audio_ahead = true
 # (dougjberman's fork) an incoming clock followed by when it landed (the MIDI IN page): USB and the TRS jack
 # stamped where they land (within 0.05 ms) instead of when the frame reads them
 midi_stamp = true

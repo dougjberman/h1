@@ -37,6 +37,9 @@
   the voices, from 24 %, in 41 % fewer hand-offs; the sound is the same to the bit (an instrument's parts are set,
   rendered and mixed in the order they were). A voice taken over from another instrument empties its 8 KB string
   line only for TWANG and BARD, the two that use it.
+- Audio a block ahead (fm1-base's audio_ahead): a render may take up to two blocks' time without a dropout, so a
+  loop light on average (54 %) but long now and then (6.7 ms against 5.8, the flash cache crowded by six instruments)
+  plays without crackling. 5.8 ms more latency; MIDI clock out is timed a block later to stay with the sound.
 - PERF says where the worst render's time went, as a second line (WORST ...): each stage, each instrument.
 - (Found, kept: a closed layer's voices get its instrument's first algorithm's gain, whatever the layer's own
   algorithm, since PART_ALGO is read off the layer's key. Fixing it changes how loops sound; left as h1 has it.)

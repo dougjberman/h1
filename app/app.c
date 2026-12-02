@@ -560,7 +560,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     uint32_t run = 0;
     int16_t *u = plat_usb_ch(0, &run);                      /* the stems, at MASTER too (NULL: nobody records) */
 #endif
+#if defined(FM1B_AUDIO_AHEAD) && FM1B_AUDIO_AHEAD
+    h1_render_time(t0 + n * 24000000u / 44100u);            /* (audio_ahead: heard a block later; the clock goes with it) */
+#else
     h1_render_time(t0);                                     /* (where this buffer starts, for the clock's pulses) */
+#endif
     h1_render(lr, n);                                       /* 24-bit, already limited */
     for (i = 0; i < n; i++) {
         gain_now += (gain - gain_now) * 0.004f;             /* ~5 ms: turning MASTER does not click */
