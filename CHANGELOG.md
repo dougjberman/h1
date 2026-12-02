@@ -42,6 +42,10 @@
   row (so the screen and buttons still get time). PERF's OVER, TWICE and DROPS count them.
 - The CPU at 396 MHz (fm1-base's cpu_clock, JieLi's top) instead of the stock 360: with the drop rule above, the
   7-layer loop's drops went from 211 to 59 in half a minute, but its dense stretches still ran 10-15 % over.
+- The second core takes voices across instruments, in rounds, not only every other voice of a part (back in, after
+  being taken out as no help: with DROPS to count by, at 396 MHz the 7-layer loop still dropped 3 blocks in half a
+  minute, its voices 2.9 ms of its worst 6.1). A loop of seven layers on six instruments holds one or two voices to
+  a part, so h1's way left the second core a quarter of the voices; in rounds it takes nearly half.
 - The sound's last stages run from RAM, out of the flash cache the instruments crowd: the effects' sample loops
   (TONE, ECHO, SPACE), the sub-bass filter, scope and level, the limiter and the conversion out. The same sound to
   the bit. The RAM for it comes from the USB audio input: the stereo master alone again, as before 0.4.0, not
