@@ -2,7 +2,7 @@
  * PLAY is let go; the keys and SELECT then work it with PLAY up. On the core alone, run by tests/run_tests.sh.
  *
  *   pinning     a second of PLAY pins it; less does not (the view goes with PLAY, as in h1)
- *   pinned      a tap of a key mutes, a second's hold solos, held with SELECT turned its volume (and no solo),
+ *   pinned      a tap of a key mutes (a soloed one's: the solo off), a second's hold solos, held with SELECT turned its volume (and no solo),
  *               held with REC it is cleared; a quick tap of PLAY stops and starts the loop, the view staying
  *   put away    HOME, or a page's button: the keys play notes again
  *   SELECT      with no layer key held, nothing: not the tempo, as on the home screen under the view
@@ -81,6 +81,12 @@ int main(void)
     h1_key(2, 0);
     go(60);
     CHECK(!solo(1), "again: all heard");
+    h1_key(2, 1);
+    go(1100);
+    h1_key(2, 0);
+    go(60);
+    key_tap(2);
+    CHECK(!solo(1) && !muted(1), "soloed, a tap of its key: the solo off, and not muted under it");
     v = 100 - st.layer[1].rsv[0];
     h1_key(2, 1);
     go(100);

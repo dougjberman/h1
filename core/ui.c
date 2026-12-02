@@ -393,6 +393,12 @@ static APART void lv_key_up(int k)
         lv_toast(k, " EMPTY");
         return;
     }
+    if (l->rsv[1] & LAY_SOLO) {                  /* (this fork) a tap takes a solo off, not a mute under it */
+        l->rsv[1] &= ~LAY_SOLO;
+        lv_toast(k, " SOLO OFF");
+        mark_dirty();
+        return;
+    }
     l->rsv[1] ^= LAY_MUTE;
     lv_toast(k, l->rsv[1] & LAY_MUTE ? " MUTED" : " ON");
     mark_dirty();

@@ -262,7 +262,7 @@ any arpeggio.
 | DISCO | the root and its octave in eighths, the chord on two and four |
 
 **The layer view, pinned.** Hold **PLAY** for a second (with LAYERS on) and the layer view stays up when you
-let go, so both hands are free: tap a key to mute its layer, hold a key a second to solo it, hold a key and turn
+let go, so both hands are free: tap a key to mute its layer, hold a key a second to solo it (a tap takes the solo off), hold a key and turn
 SELECT for its level, hold a key and press REC to clear it. A line along the foot of the view scrolls through
 these. A quick tap of PLAY still stops and starts the loop; **HOME** (or any page's button) puts the view away.
 Holding PLAY for less than a second works as it always has: the view goes when PLAY is let go. Holding PLAY
@@ -289,7 +289,7 @@ HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.
 | hold GLO | Metronome: CLICK REC, CLICK ON, CLICK OFF |
 | SEQ + REC | LAYERS on and off (on by default): with it on, each take keeps its own instrument, algorithm and settings |
 | hold REC | Clear the loop or the pattern. With LAYERS on: clear what was recorded on the instrument in hand. Keep holding to three seconds and the screen asks `TAP REC: CLEAR ALL`: tap REC within three seconds to clear everything, or any other button to keep it |
-| hold PLAY | With LAYERS on: the layer view. The white keys are the layers: tap one to mute it, hold one to solo it, hold one and turn SELECT for its volume, hold one and press REC to clear it. A quick tap of PLAY still stops and starts |
+| hold PLAY | With LAYERS on: the layer view. The white keys are the layers: tap one to mute it, hold one to solo it (a tap of a soloed one takes the solo off), hold one and turn SELECT for its volume, hold one and press REC to clear it. A quick tap of PLAY still stops and starts |
 | hold PLAY, press OCT+ / OCT- / EDIT | SONG: OCT+ makes a part of the layers heard now (up to 16), OCT- takes the last part off, EDIT turns the song on and off. On, the loop plays one part a pass, in order, round and round |
 | hold HOME | Silence everything |
 | hold OCT − and OCT + | USB host for a keyboard, or back to the computer (a tap of both is the middle octave) |
