@@ -40,6 +40,8 @@
   5-20 % over in bursts of about five) dropped every other one there: 211 crackles in half a minute. It now adds up
   how late the renders run and drops a block only when that nears the whole spare block, or after eight late in a
   row (so the screen and buttons still get time). PERF's OVER, TWICE and DROPS count them.
+- The CPU at 396 MHz (fm1-base's cpu_clock, JieLi's top) instead of the stock 360: with the drop rule above, the
+  7-layer loop's drops went from 211 to 59 in half a minute, but its dense stretches still ran 10-15 % over.
 - The sound's last stages run from RAM, out of the flash cache the instruments crowd: the effects' sample loops
   (TONE, ECHO, SPACE), the sub-bass filter, scope and level, the limiter and the conversion out. The same sound to
   the bit. The RAM for it comes from the USB audio input: the stereo master alone again, as before 0.4.0, not

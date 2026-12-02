@@ -24,6 +24,11 @@ ble = false
 # 6.7 ms at its worst against 5.8: the instruments' code and recordings crowd the flash cache the two cores share, and
 # a block now and then runs long. 5.8 ms more latency, 2 KB of RAM. (app_render times the clock's pulses a block on.)
 audio_ahead = true
+# (dougjberman's fork) the CPU at 396 MHz, JieLi's top, instead of the FM-1's stock 360 (fm1-base cpu_clock): about 10 %
+# more for the sound. With the fork's fm1-base dropping a block only when out of room, the 7-layer loop still ran
+# 10-15 % over in runs of ten or so renders (PERF: OVER 443, DROPS 59). A unit that cannot take it hangs at the start;
+# two hung starts and fm1-base starts it at 360. 360 again: delete this line.
+cpu_clock = 396
 # (dougjberman's fork) an incoming clock followed by when it landed (the MIDI IN page): USB and the TRS jack
 # stamped where they land (within 0.05 ms) instead of when the frame reads them
 midi_stamp = true
