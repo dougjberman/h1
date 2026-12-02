@@ -80,6 +80,16 @@ int main(void)
     }
     printf("  the cap over six passes of a loop that clicks once a pass: %d\n", low);
 
+    /* with the port's audio a block ahead (h1_load_over 180): a block at 150 % is no dropout, nothing done */
+    blocks(4000, 30);
+    h1_load_over(180);
+    CHECK(sounding() >= 4, "(six still held)");
+    h1_load(150);
+    CHECK(eng_vcap() == NVOICE, "audio ahead: 150 % of a block, not a dropout, the cap stays");
+    h1_load(190);
+    CHECK(eng_vcap() < NVOICE, "near two blocks: in at once");
+    h1_load_over(95);
+
     printf("guard: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

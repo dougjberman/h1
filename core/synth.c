@@ -391,12 +391,13 @@ static uint32_t load_t, load_hold;
  * cap goes under what is sounding at once (one fewer each time it happens, down to three), and stays down until twenty seconds go by with no block
  * over, so the heavy moment of a loop, coming round each pass, finds it still down. (The average alone let a
  * loop that was mostly light click on its heavy moments for ever: 45 % on average, 126 % at its worst.) */
-#define LOAD_OVER 95
 #define LOAD_HOLD 3400u                          /* blocks: ~20 s at 256 frames */
+static int load_over = 95;                       /* a block's share that is a dropout: 95 %, or near two blocks' */
+void eng_load_over(int pct) { load_over = iclamp(pct, 50, 400); }   /* (the port: with its audio a block ahead) */
 void eng_load(int pct)
 {
     load_s += ((f32)iclamp(pct, 0, 400) - load_s) * 0.05f;
-    if (pct >= LOAD_OVER) {
+    if (pct >= load_over) {
         int i, n = 0;
         for (i = 0; i < NVOICE; i++)
             n += voices[i].stage != 0;

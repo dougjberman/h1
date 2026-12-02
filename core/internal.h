@@ -386,6 +386,7 @@ uint32_t eng_voices(void);
 void eng_mout3(uint8_t status, uint8_t d1, uint8_t d2);   /* MIDI out, on MIDI's CHAN */
 int eng_silent(void);
 void eng_load(int pct);
+void eng_load_over(int pct);
 int eng_vcap(void);
 void eng_prof_clock(uint32_t (*now24)(void));
 int eng_prof_text(char *buf, int size);
