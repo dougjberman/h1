@@ -30,6 +30,16 @@
   single block over its time with more than three voices sounding caps the voices at once, under what sounds,
   staying down until twenty seconds pass with none over: a loop light on average but over on a heavy moment each
   pass no longer clicks there every time (tests/guard.c).
+- The second core gets work when the voices are spread over many instruments: the voices are rendered in rounds,
+  one part of each instrument a round, every other voice of the round to the second core, instead of every other
+  voice of each part (one voice a part, as on a loop of six layers on six instruments, gave it none: on an FM-1,
+  2.9 ms of a 6.6 ms render's voices on the first core alone). On such a loop the second core now renders 45 % of
+  the voices, from 24 %, in 41 % fewer hand-offs; the sound is the same to the bit (an instrument's parts are set,
+  rendered and mixed in the order they were). A voice taken over from another instrument empties its 8 KB string
+  line only for TWANG and BARD, the two that use it.
+- PERF says where the worst render's time went, as a second line (WORST ...): each stage, each instrument.
+- (Found, kept: a closed layer's voices get its instrument's first algorithm's gain, whatever the layer's own
+  algorithm, since PART_ALGO is read off the layer's key. Fixing it changes how loops sound; left as h1 has it.)
 - tools/h1_loop_mid.py names each layer's instrument right: a part is 1 + instrument x 9 + algorithm (NALGO), not 8.
 - HOME held is HUSH again, as in h1 (the 0.3.0 fork had moved it to a double tap).
 
