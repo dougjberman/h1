@@ -514,9 +514,6 @@ void app_init(void)
 #ifndef PLAT_HOST
     h1_clock_timer(1);                                      /* (app_tick sends the clock's pulses) */
     h1_prof_clock(plat_ticks24);                            /* (PERF: where the worst render's time went) */
-#if defined(FM1B_AUDIO_AHEAD) && FM1B_AUDIO_AHEAD
-    h1_load_over(180);                                      /* (a render may run two halves long: the guard near that) */
-#endif
 #endif
     h1_usb_host_fn(usb_host);
 #if TWO_CORES

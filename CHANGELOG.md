@@ -26,20 +26,17 @@
   SELECT working it with PLAY up; HOME or a page's button puts it away, a quick tap of PLAY is still the transport.
   A scrolling line along its foot says what the keys do; toasts show over it (tests/layview.c).
 - The CPU guard works on the FM-1: h1's app.c never told it how long each render took, so since 0.3.1 it never
-  stepped in on hardware (only in the tests, which tell it themselves). It is told now (app_render, h1_load), and a
-  single block over its time with more than three voices sounding caps the voices at once, under what sounds,
-  staying down until twenty seconds pass with none over: a loop light on average but over on a heavy moment each
-  pass no longer clicks there every time (tests/guard.c).
-- The second core gets work when the voices are spread over many instruments: the voices are rendered in rounds,
-  one part of each instrument a round, every other voice of the round to the second core, instead of every other
-  voice of each part (one voice a part, as on a loop of six layers on six instruments, gave it none: on an FM-1,
-  2.9 ms of a 6.6 ms render's voices on the first core alone). On such a loop the second core now renders 45 % of
-  the voices, from 24 %, in 41 % fewer hand-offs; the sound is the same to the bit (an instrument's parts are set,
-  rendered and mixed in the order they were). A voice taken over from another instrument empties its 8 KB string
-  line only for TWANG and BARD, the two that use it.
+  stepped in on hardware (only in the tests, which tell it themselves). It is told now (app_render, h1_load); the
+  guard itself is h1's.
+- A voice taken over from another instrument empties its 8 KB string line only for TWANG and BARD, the two that use
+  it (h1 empties it for every instrument).
 - Audio a block ahead (fm1-base's audio_ahead): a render may take up to two blocks' time without a dropout, so a
   loop light on average (54 %) but long now and then (6.7 ms against 5.8, the flash cache crowded by six instruments)
-  plays without crackling. 5.8 ms more latency; MIDI clock out is timed a block later to stay with the sound.
+  plays without dropping out. 5.8 ms more latency; MIDI clock out is timed a block later to stay with the sound.
+- The sound's last stages run from RAM, out of the flash cache the instruments crowd: the effects' sample loops
+  (TONE, ECHO, SPACE), the sub-bass filter, scope and level, the limiter and the conversion out. The same sound to
+  the bit. The RAM for it comes from the USB audio input: the stereo master alone again, as before 0.4.0, not
+  0.4.0's ten channels (the four dry stems: app/fm1.toml usb_audio_channels = 10 brings them back).
 - PERF says where the worst render's time went, as a second line (WORST ...): each stage, each instrument.
 - (Found, kept: a closed layer's voices get its instrument's first algorithm's gain, whatever the layer's own
   algorithm, since PART_ALGO is read off the layer's key. Fixing it changes how loops sound; left as h1 has it.)

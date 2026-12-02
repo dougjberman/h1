@@ -47,7 +47,7 @@ void fx_init(f32 sr)
 /* The read position is worked out in whole samples first and only the fraction is a float:
  * echo_w counts up for as long as the unit is on, and (f32)echo_w - delay lost the fraction
  * after about 13 minutes, then whole samples, so the echo went grainy until a restart. */
-static inline f32 echo_read(f32 delay)
+H1_INL f32 echo_read(f32 delay)
 {
     int32_t d = ifloor(delay);
     f32 fr = 1.0f - (delay - (f32)d), a, b;
@@ -57,22 +57,11 @@ static inline f32 echo_read(f32 delay)
     return (a + (b - a) * fr) * (1.0f / 32768.0f);
 }
 
-void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm)
+/* (dougjberman's fork) The sample loops of TONE, ECHO and SPACE, from RAM (H1_RAM): the knobs' numbers are worked
+ * out in fx_block, here only what runs a sample at a time. */
+H1_RAM static void fx_run(f32 *l, f32 *r, f32 send, f32 fb, f32 tgt, f32 wet, f32 room, int space)
 {
-    static const f32 DIV[8] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};   /* in beats */
-    f32 x, send, fb, tgt, wet, room, t;
     int n, c, i;
-
-    /* TONE */
-    t = (f32)ip->fx[3] * 0.01f;
-    if (t < 0.47f) {
-        tone_mode = 1;
-        tone_k = onepole_k(1.0f / (H1_TAU * 180.0f * exp2fx(t / 0.47f * 6.7f)), SRf);
-    } else if (t > 0.53f) {
-        tone_mode = 2;
-        tone_k = onepole_k(1.0f / (H1_TAU * 20.0f * exp2fx((t - 0.53f) / 0.47f * 7.2f)), SRf);
-    } else
-        tone_mode = 0;
     if (tone_mode)
         for (n = 0; n < CTRL; n++) {
             f32 a = l[n], b = r[n];
@@ -92,15 +81,6 @@ void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm)
         for (c = 0; c < 2; c++)
             tone_s[c][0] = tone_s[c][1] = (c ? r[CTRL - 1] : l[CTRL - 1]);
 
-    /* ECHO */
-    x = (f32)ip->fx[0] * 0.01f;
-    send = x * 0.85f;
-    fb = x > 0.0f ? 0.22f + 0.56f * x : 0.0f;
-    tgt = DIV[ip->fx[1] & 7] * 60.0f / bpm * SRf * 0.5f;
-    while (tgt > 15800.0f)
-        tgt *= 0.5f;
-    if (tgt < 24.0f)
-        tgt = 24.0f;
     for (n = 0; n < CTRL; n += 2) {
         f32 in, tl, tr, w;
         send_s += (send - send_s) * 0.02f;
@@ -121,11 +101,7 @@ void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm)
         echo_or = tr;
     }
 
-    /* SPACE */
-    x = (f32)ip->fx[2] * 0.01f;
-    wet = x * (0.25f + 0.55f * x);
-    room = 0.74f + 0.235f * x;
-    if (x <= 0.0f && wet_s < 0.0005f)
+    if (!space)
         return;
     for (n = 0; n < CTRL; n++) {
         f32 in, o[2];
@@ -158,4 +134,37 @@ void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm)
         l[n] += o[0] * wet_s * 2.2f;
         r[n] += o[1] * wet_s * 2.2f;
     }
+}
+
+void fx_block(f32 *l, f32 *r, const InstParams *ip, f32 bpm)
+{
+    static const f32 DIV[8] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};   /* in beats */
+    f32 x, send, fb, tgt, wet, room, t;
+
+    /* TONE */
+    t = (f32)ip->fx[3] * 0.01f;
+    if (t < 0.47f) {
+        tone_mode = 1;
+        tone_k = onepole_k(1.0f / (H1_TAU * 180.0f * exp2fx(t / 0.47f * 6.7f)), SRf);
+    } else if (t > 0.53f) {
+        tone_mode = 2;
+        tone_k = onepole_k(1.0f / (H1_TAU * 20.0f * exp2fx((t - 0.53f) / 0.47f * 7.2f)), SRf);
+    } else
+        tone_mode = 0;
+
+    /* ECHO */
+    x = (f32)ip->fx[0] * 0.01f;
+    send = x * 0.85f;
+    fb = x > 0.0f ? 0.22f + 0.56f * x : 0.0f;
+    tgt = DIV[ip->fx[1] & 7] * 60.0f / bpm * SRf * 0.5f;
+    while (tgt > 15800.0f)
+        tgt *= 0.5f;
+    if (tgt < 24.0f)
+        tgt = 24.0f;
+
+    /* SPACE */
+    x = (f32)ip->fx[2] * 0.01f;
+    wet = x * (0.25f + 0.55f * x);
+    room = 0.74f + 0.235f * x;
+    H1_FAR(fx_run)(l, r, send, fb, tgt, wet, room, !(x <= 0.0f && wet_s < 0.0005f));
 }

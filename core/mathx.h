@@ -5,20 +5,38 @@
 
 typedef float f32;
 
+/* (dougjberman's fork) H1_RAM: a function the FM-1 runs from RAM (fm1-base's .app_ram, plat.h PLAT_RAM_CODE), out of
+ * the way of the flash cache the instruments' code and recordings crowd. It may call only other RAM code and these
+ * helpers, always inlined (an out-of-line copy would be in flash); flash code calls it through H1_FAR, a pointer the
+ * compiler cannot make a direct call of (RAM is out of a direct call's reach). Elsewhere, plain functions. */
+#if defined(H1_DEVICE) && H1_DEVICE
+#define H1_RAM __attribute__((section(".app_ram"), noinline))
+static inline __attribute__((always_inline)) void *h1_far_ptr(void *fn)
+{
+    void *volatile held = fn;                    /* (plat.h plat_far_ptr: read back, the compiler no longer knows it) */
+    return held;
+}
+#define H1_FAR(fn) ((__typeof__(&(fn)))h1_far_ptr((void *)&(fn)))
+#else
+#define H1_RAM __attribute__((noinline))
+#define H1_FAR(fn) (&(fn))
+#endif
+#define H1_INL static inline __attribute__((always_inline))
+
 #define H1_PI 3.14159265f
 #define H1_TAU 6.28318531f
 
 static inline f32 clampf(f32 x, f32 lo, f32 hi) { return x < lo ? lo : (x > hi ? hi : x); }
 static inline f32 sat(f32 x) { return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x); }
 static inline f32 lerpf(f32 a, f32 b, f32 t) { return a + (b - a) * t; }
-static inline f32 absf(f32 x) { return x < 0.0f ? -x : x; }
+H1_INL f32 absf(f32 x) { return x < 0.0f ? -x : x; }
 static inline f32 minf(f32 a, f32 b) { return a < b ? a : b; }
-static inline f32 maxf(f32 a, f32 b) { return a > b ? a : b; }
+H1_INL f32 maxf(f32 a, f32 b) { return a > b ? a : b; }
 static inline int32_t imin(int32_t a, int32_t b) { return a < b ? a : b; }
 static inline int32_t imax(int32_t a, int32_t b) { return a > b ? a : b; }
 static inline int32_t iclamp(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
-static inline int32_t ifloor(f32 x)
+H1_INL int32_t ifloor(f32 x)
 {
     int32_t i = (int32_t)x;
     return (f32)i > x ? i - 1 : i;
@@ -90,7 +108,7 @@ static inline f32 tanfx(f32 x)
 }
 
 /* soft clip, monotone, |y| < 1 */
-static inline f32 softclip(f32 x)
+H1_INL f32 softclip(f32 x)
 {
     if (x > 3.0f) return 1.0f;
     if (x < -3.0f) return -1.0f;

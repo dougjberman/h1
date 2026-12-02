@@ -19,9 +19,11 @@ rm -f "$out/export.syx"
 python3 tools/h1_loop_mid.py "$out/export.syx" "$out/export.mid" > "$out/export.txt"
 cat "$out/export.txt"
 grep -q "h1 loop: 51 notes, 3 tracks" "$out/export.txt"
-# stems (USB audio's channels 3..10): three layers and the instrument in hand, each on its own pair, adding up to the master
-"$out/h1_host" tests/stems.txt "$out"
-python3 tools/h1_stems.py "$out/stems.wav" --check
+# stems (USB audio's channels 3..10): three layers and the instrument in hand, each on its own pair, adding up to the master.
+# (dougjberman's fork: off, the USB audio input is stereo, app/fm1.toml usb_audio_channels; the core's stems are
+# still fuzzed. With usb_audio_channels = 10 again, these two lines back on.)
+# "$out/h1_host" tests/stems.txt "$out"
+# python3 tools/h1_stems.py "$out/stems.wav" --check
 # (this fork) the MIDI IN page's THRU: clock, Start and Stop passed on, never back where they came from
 "$out/h1_host" tests/clockin.txt "$out"
 # (that build has the second core, as the firmware does: the simulator runs its jobs at once, in order)
@@ -77,10 +79,6 @@ ASAN_OPTIONS=detect_leaks=0 build/h1steal
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/layview.c -o build/h1layview -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1layview
-# (this fork) the CPU guard on single slow blocks: in at once, held twenty seconds
-"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
-    core/*.c tests/guard.c -o build/h1guard -lm
-ASAN_OPTIONS=detect_leaks=0 build/h1guard
 # the MIDI IN page: an incoming clock followed (tempo, steps on their clocks for two minutes), Start, Stop, NOTES
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/clockin.c -o build/h1clockin -lm

@@ -154,9 +154,6 @@ int h1_silent(void);                             /* no voice, and the output sil
 /* (dougjberman's fork) the worst render's breakdown for PERF: the port's 24 MHz clock, then the text (0 without) */
 void h1_prof_clock(uint32_t (*now24)(void));
 int h1_prof_text(char *buf, int size);
-/* (dougjberman's fork) the share of a block a render may take before it drops out: 95 (the default), or about
- * 180 with the port's audio a block ahead; the CPU guard steps in at once past it */
-void h1_load_over(int pct);
 void h1_load(int pct);                           /* the port: the share of the block's time the last render took, for the CPU guard */
 int h1_screen(void);
 int h1_volume_cap(void);                         /* PLAY's MAX VOL (0.4.0): a place on MASTER's travel, 200..1000 */                             /* SETUP's SCREEN: 0 AUTO, 1 FAST, 2 SAFE (the port sets the panel's clock) */
