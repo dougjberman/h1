@@ -35,6 +35,11 @@
 - Audio a block ahead (fm1-base's audio_ahead): a render may take up to two blocks' time without a dropout, so a
   loop light on average (54 %) but long now and then (6.7 ms against 5.8, the flash cache crowded by six instruments)
   plays without dropping out. 5.8 ms more latency; MIDI clock out is timed a block later to stay with the sound.
+- fm1-base is this fork's own (github.com/dougjberman/fm1-base, branch audio-ahead-lag): audio a block ahead
+  dropped a block at the second late render in a row, whatever the lateness, so a dense stretch of a loop (renders
+  5-20 % over in bursts of about five) dropped every other one there: 211 crackles in half a minute. It now adds up
+  how late the renders run and drops a block only when that nears the whole spare block, or after eight late in a
+  row (so the screen and buttons still get time). PERF's OVER, TWICE and DROPS count them.
 - The sound's last stages run from RAM, out of the flash cache the instruments crowd: the effects' sample loops
   (TONE, ECHO, SPACE), the sub-bass filter, scope and level, the limiter and the conversion out. The same sound to
   the bit. The RAM for it comes from the USB audio input: the stereo master alone again, as before 0.4.0, not
