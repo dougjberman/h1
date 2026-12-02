@@ -265,7 +265,8 @@ any arpeggio.
 let go, so both hands are free: tap a key to mute its layer, hold a key a second to solo it, hold a key and turn
 SELECT for its level, hold a key and press REC to clear it. A line along the foot of the view scrolls through
 these. A quick tap of PLAY still stops and starts the loop; **HOME** (or any page's button) puts the view away.
-Holding PLAY for less than a second works as it always has: the view goes when PLAY is let go.
+Holding PLAY for less than a second works as it always has: the view goes when PLAY is let go. Holding PLAY
+never starts the loop: with LAYERS on, a tap starts it as PLAY comes up.
 
 **More scales.** The KEYS page's SCALE also has MIXO, LYDIAN, PHRYG, LOCRIA, ARABIC (double harmonic),
 HARMIN, MELMIN and HIRAJ (Hirajoshi), after h1's eight.

@@ -5,7 +5,8 @@
  *   pinned      a tap of a key mutes, a second's hold solos, held with SELECT turned its volume (and no solo),
  *               held with REC it is cleared; a quick tap of PLAY stops and starts the loop, the view staying
  *   put away    HOME, or a page's button: the keys play notes again
- *   SELECT      with no layer key held, nothing: not the tempo, as on the home screen under the view */
+ *   SELECT      with no layer key held, nothing: not the tempo, as on the home screen under the view
+ *   stopped     PLAY held to pin the view does not start the loop: with LAYERS on it starts on a tap's way up */
 #include <stdio.h>
 #include "../core/internal.h"
 #include "../core/h1.h"
@@ -123,6 +124,26 @@ int main(void)
     tap(H1_BTN_FX);
     key_tap(0);
     CHECK(ui_page() == PG_FX && !muted(0), "a page's button puts it away too, and opens its page");
+
+    /* ---- stopped: holding PLAY to pin the view does not start the loop; a tap does ---- */
+    tap(H1_BTN_PLAY);
+    go(100);
+    CHECK(state() != LOOP_PLAY, "a tap of PLAY stops the loop");
+    h1_button(H1_BTN_PLAY, 1);
+    go(1200);
+    CHECK(state() != LOOP_PLAY, "PLAY held a second, stopped: the view pinned, the loop still stopped");
+    h1_button(H1_BTN_PLAY, 0);
+    go(100);
+    CHECK(state() != LOOP_PLAY, "and PLAY let go: still stopped");
+    tap(H1_BTN_PLAY);
+    go(100);
+    CHECK(state() == LOOP_PLAY, "pinned, a tap of PLAY starts it");
+    tap(H1_BTN_HOME);
+    tap(H1_BTN_PLAY);
+    go(100);
+    tap(H1_BTN_PLAY);
+    go(100);
+    CHECK(state() == LOOP_PLAY, "not pinned, a tap stops it and another starts it, on the way up");
 
     printf("layview: %d checks, %d failed\n", checks, fails);
     return fails != 0;

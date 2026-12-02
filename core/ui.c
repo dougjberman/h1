@@ -852,7 +852,9 @@ SMALL void h1_button(int btn, int down)
         lv_used = 0;                             /* (pinned or not, a quick tap is the transport) */
         lv_key = -1;
         lv_play = st.seq[6];                     /* LAYERS: held, the layer view */
-        lv_defer = lv_play && seq_running();     /* (running: it stops on the way up, if PLAY was only tapped) */
+        /* (running: it stops on the way up, if PLAY was only tapped. (this fork) Stopped, it starts on the way up too,
+         * so holding PLAY to pin the view does not start the loop; once pinned, a press is the transport at once.) */
+        lv_defer = lv_play && (seq_running() || !lv_pin);
         if (!lv_defer)
             eng_post(EV_PLAY, 0);
         break;

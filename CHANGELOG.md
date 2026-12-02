@@ -25,7 +25,8 @@
   holds to its end and strikes again on the downbeat keeps its own voice, as anywhere else in the loop.
 - The layer view pins: PLAY held a second, nothing else touched, and it stays once PLAY is let go, the keys and
   SELECT working it with PLAY up; HOME or a page's button puts it away, a quick tap of PLAY is still the transport.
-  A scrolling line along its foot says what the keys do; toasts show over it (tests/layview.c).
+  A scrolling line along its foot says what the keys do; toasts show over it (tests/layview.c). With LAYERS on, a
+  stopped loop starts as a tap of PLAY comes up, not as it goes down, so holding PLAY to pin the view leaves it stopped.
 - The CPU guard works on the FM-1: h1's app.c never told it how long each render took, so since 0.3.1 it never
   stepped in on hardware (only in the tests, which tell it themselves). It is told now (app_render, h1_load); the
   guard itself is h1's.
