@@ -1104,6 +1104,8 @@ SMALL void h1_encoder(int enc, int d)
     case H1_ENC_SELECT:
         if (lv_play && lv_key >= 0)              /* the layer view, a layer's key held: its volume */
             layview_volume(accel(enc, d));
+        else if (layview_on())                   /* (this fork) and with none held, nothing: the tempo, in a view */
+            toast("HOLD A LAYER KEY", 0, 0, 0, -1);   /* that hides it, went up unseen when a key was missed */
         else if (btn_held & (1u << H1_BTN_EDIT)) {    /* EDIT held: the instrument's volume, on any page */
             btn_fired[H1_BTN_EDIT] = 1;
             set_inst_vol(INST_VOL(st.inst) + accel(enc, d));

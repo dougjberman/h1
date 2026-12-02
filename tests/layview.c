@@ -4,7 +4,8 @@
  *   pinning     a second of PLAY pins it; less does not (the view goes with PLAY, as in h1)
  *   pinned      a tap of a key mutes, a second's hold solos, held with SELECT turned its volume (and no solo),
  *               held with REC it is cleared; a quick tap of PLAY stops and starts the loop, the view staying
- *   put away    HOME, or a page's button: the keys play notes again */
+ *   put away    HOME, or a page's button: the keys play notes again
+ *   SELECT      with no layer key held, nothing: not the tempo, as on the home screen under the view */
 #include <stdio.h>
 #include "../core/internal.h"
 #include "../core/h1.h"
@@ -87,6 +88,11 @@ int main(void)
     h1_key(2, 0);
     go(60);
     CHECK(100 - st.layer[1].rsv[0] < v && !solo(1), "a key held and SELECT turned: its volume, and no solo");
+
+    v = st.glo[0];
+    h1_encoder(H1_ENC_SELECT, 30);               /* SELECT with no key held: nothing (not the tempo) */
+    go(100);
+    CHECK(st.glo[0] == v, "SELECT with no layer key held leaves the tempo alone");
 
     tap(H1_BTN_PLAY);                            /* a quick tap: the transport */
     go(300);
