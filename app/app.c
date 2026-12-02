@@ -513,6 +513,7 @@ void app_init(void)
     h1_midi_out(midi_send);
 #ifndef PLAT_HOST
     h1_clock_timer(1);                                      /* (app_tick sends the clock's pulses) */
+    h1_prof_clock(plat_ticks24);                            /* (PERF: where the worst render's time went) */
 #endif
     h1_usb_host_fn(usb_host);
 #if TWO_CORES
@@ -893,6 +894,11 @@ static void say_perf(void)
     say_num(d, end, plat_cpu2_on() ? plat_cpu2_stack() : (uint32_t)plat_cpu2_gave_up());
 #endif
     ann_say(t, 0, ANN_NOW);
+    {                                                       /* (this fork) where the worst render's time went */
+        static char w[ANN_MAX];
+        if (h1_prof_text(w, (int)sizeof w) > 0)
+            ann_say(w, 0, 0);
+    }
     pf.frames = pf.draw = pf.draw_max = pf.send = pf.send_max = 0;
     pf.since_ms = plat_ms();
 }

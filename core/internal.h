@@ -387,6 +387,8 @@ void eng_mout3(uint8_t status, uint8_t d1, uint8_t d2);   /* MIDI out, on MIDI's
 int eng_silent(void);
 void eng_load(int pct);
 int eng_vcap(void);
+void eng_prof_clock(uint32_t (*now24)(void));
+int eng_prof_text(char *buf, int size);
 extern volatile f32 eng_bend, eng_wheel;         /* MIDI in: the pitch bend in semitones, the mod wheel 0..1 */
 void eng_two_cores(int (*run)(void (*fn)(uint32_t), uint32_t arg), int (*wait)(void));
 int eng_seq_has(int inst);                       /* main loop: something recorded was played on this instrument */
