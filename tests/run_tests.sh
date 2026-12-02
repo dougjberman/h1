@@ -77,6 +77,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1steal
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/layview.c -o build/h1layview -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1layview
+# (this fork) the CPU guard on single slow blocks: in at once, held twenty seconds
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/guard.c -o build/h1guard -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1guard
 # the MIDI IN page: an incoming clock followed (tempo, steps on their clocks for two minutes), Start, Stop, NOTES
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/clockin.c -o build/h1clockin -lm

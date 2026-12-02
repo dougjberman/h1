@@ -14,6 +14,7 @@ import zlib
 INSTRUMENTS = ["COZY", "ORBIT", "KOI", "HAUNT", "TIDE", "PIP", "BONK", "URCHIN", "TWANG", "LAVA", "KNOT", "INK",
                "BARD", "TURBO", "TILT", "PLUNK"]
 METERS = [(4, 4), (3, 4), (5, 4), (6, 8), (7, 8)]
+NALGO = 9                                       # algorithms an instrument (internal.h NALGO; parts are 1 + inst * NALGO + algo)
 LOOP_MAGIC = 0x504C3148                         # "H1LP", synth.c
 
 
@@ -93,7 +94,7 @@ def track(evs, name=None):
 def part_name(part):
     if not part:
         return "h1"
-    inst, algo = (part - 1) // 8, (part - 1) % 8
+    inst, algo = (part - 1) // NALGO, (part - 1) % NALGO
     return (INSTRUMENTS[inst] if inst < len(INSTRUMENTS) else f"INSTRUMENT {inst + 1}") + f" {algo + 1}"
 
 

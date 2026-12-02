@@ -25,6 +25,12 @@
 - The layer view pins: PLAY held a second, nothing else touched, and it stays once PLAY is let go, the keys and
   SELECT working it with PLAY up; HOME or a page's button puts it away, a quick tap of PLAY is still the transport.
   A scrolling line along its foot says what the keys do; toasts show over it (tests/layview.c).
+- The CPU guard works on the FM-1: h1's app.c never told it how long each render took, so since 0.3.1 it never
+  stepped in on hardware (only in the tests, which tell it themselves). It is told now (app_render, h1_load), and a
+  single block over its time with more than three voices sounding caps the voices at once, under what sounds,
+  staying down until twenty seconds pass with none over: a loop light on average but over on a heavy moment each
+  pass no longer clicks there every time (tests/guard.c).
+- tools/h1_loop_mid.py names each layer's instrument right: a part is 1 + instrument x 9 + algorithm (NALGO), not 8.
 - HOME held is HUSH again, as in h1 (the 0.3.0 fork had moved it to a double tap).
 
 ## 0.4.0

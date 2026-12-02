@@ -380,21 +380,39 @@ static const Blk *lay_set(int part, int lay);
 /* The CPU guard: the port says how much of each block's time the sound took (h1_load). Kept over ~88 % for
  * a moment, fewer voices may sound at once (a new note takes over the oldest, and what is letting go dies
  * away quicker); back under 60 %, they come back one at a time. Four instruments layered on a loop could
- * take more than the block and crackle (#66). Without a port that tells it, it never steps in. */
+ * take more than the block and crackle (#66). Without a port that tells it, it never steps in (and h1's app.c never
+ * told it: this fork's does, app_render). */
 volatile f32 eng_bend, eng_wheel;
 static volatile int vcap = NVOICE;
 static int fast_rel;
 static f32 load_s;
-static uint32_t load_t;
+static uint32_t load_t, load_hold;
+/* (dougjberman's fork) A single block over its time is a click already: with more than three voices sounding, the
+ * cap goes under what is sounding at once (one fewer each time it happens, down to three), and stays down until twenty seconds go by with no block
+ * over, so the heavy moment of a loop, coming round each pass, finds it still down. (The average alone let a
+ * loop that was mostly light click on its heavy moments for ever: 45 % on average, 126 % at its worst.) */
+#define LOAD_OVER 95
+#define LOAD_HOLD 3400u                          /* blocks: ~20 s at 256 frames */
 void eng_load(int pct)
 {
     load_s += ((f32)iclamp(pct, 0, 400) - load_s) * 0.05f;
+    if (pct >= LOAD_OVER) {
+        int i, n = 0;
+        for (i = 0; i < NVOICE; i++)
+            n += voices[i].stage != 0;
+        if (n > 3) {                             /* (with three or fewer sounding the voices are not why) */
+            if (n - 1 < vcap)
+                vcap = n - 1;
+            load_hold = LOAD_HOLD;
+        }
+    } else if (load_hold)
+        load_hold--;
     if (++load_t < 48u)
         return;
     load_t = 0;
     if (load_s > 88.0f && vcap > 3)
         vcap--;
-    else if (load_s < 60.0f && vcap < NVOICE)
+    else if (load_s < 60.0f && vcap < NVOICE && !load_hold)
         vcap++;
 }
 int eng_vcap(void) { return vcap; }
