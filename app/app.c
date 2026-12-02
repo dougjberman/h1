@@ -94,6 +94,7 @@ static void send_rest(void)
 #define US(t) ((t) / PLAT_TICKS_PER_US)
 static struct { uint32_t frames, draw, draw_max, send, send_max, since_ms; } pf;
 static volatile uint32_t pf_blocks, pf_audio, pf_audio_max, pf_block_us = 5805u;
+static volatile uint32_t pf_over, pf_over2, pf_was_over;   /* (this fork) renders past their block; two in a row */
 static uint8_t pf_ask;
 
 /* ---- the panel ------------------------------------------------------------------------------ */
@@ -589,6 +590,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     if (us > pf_audio_max)
         pf_audio_max = us;
     pf_block_us = n * 1000000u / 44100u;
+    if (us > pf_block_us) {                      /* (this fork: with audio_ahead, two in a row drop a block) */
+        pf_over++;
+        pf_over2 += pf_was_over;
+        pf_was_over = 1;
+    } else
+        pf_was_over = 0;
 }
 
 void app_panic(void) { h1_midi(0xB0, 123, 0); }
@@ -860,11 +867,12 @@ static char *say_num(char *d, char *end, uint32_t v)
 
 static void say_perf(void)
 {
-    char t[150], *d, *end = t + sizeof t - 1;
-    uint32_t f, ms = plat_ms() - pf.since_ms, n = pf.frames ? pf.frames : 1u, nb, au, am;
+    char t[200], *d, *end = t + sizeof t - 1;
+    static uint32_t xr_was;
+    uint32_t f, ms = plat_ms() - pf.since_ms, n = pf.frames ? pf.frames : 1u, nb, au, am, ov, ov2, xr = plat_xruns();
     f = plat_lock();
-    nb = pf_blocks; au = pf_audio; am = pf_audio_max;
-    pf_blocks = pf_audio = pf_audio_max = 0;
+    nb = pf_blocks; au = pf_audio; am = pf_audio_max; ov = pf_over; ov2 = pf_over2;
+    pf_blocks = pf_audio = pf_audio_max = pf_over = pf_over2 = 0;
     plat_unlock(f);
     d = say_cat(t, end, "PERF. FPS ");
     d = say_num(d, end, ms ? (pf.frames * 1000u + ms / 2u) / ms : 0u);
@@ -880,6 +888,13 @@ static void say_perf(void)
     d = say_num(d, end, nb ? (au / nb) * 100u / pf_block_us : 0u);
     d = say_cat(d, end, " MAX ");
     d = say_num(d, end, am * 100u / pf_block_us);
+    d = say_cat(d, end, ". OVER ");                         /* (this fork) renders past their time, two in a row, */
+    d = say_num(d, end, ov);                                /* and blocks the FM-1 dropped since the last PERF */
+    d = say_cat(d, end, " TWICE ");
+    d = say_num(d, end, ov2);
+    d = say_cat(d, end, " DROPS ");
+    d = say_num(d, end, xr - xr_was);
+    xr_was = xr;
     d = say_cat(d, end, ". KB ");                           /* sent to the panel a frame, and in how many rectangles */
     d = say_num(d, end, (sent.bytes / n + 512u) / 1024u);
     d = say_cat(d, end, " RECTS ");
