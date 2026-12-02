@@ -1618,7 +1618,10 @@ void ui_frame(uint32_t now_ms)
     if (page == PG_HOME) {
         /* the art sits back while the name is up, then comes forward */
         g_dim(name_t < 0.55f ? 0.3f : 0.3f + 0.7f * smooth01((name_t - 0.55f) / 0.4f));
-        if (opt[OPT_ANIM])                       /* SETUP ANIM OFF: no picture, the name and the algorithm still */
+        if (layview_on())                        /* (this fork) the layer view covers it: not drawn behind it, the
+                                                  * picture the slowest thing on the screen (more than the sound) */
+            ;
+        else if (opt[OPT_ANIM])                  /* SETUP ANIM OFF: no picture, the name and the algorithm still */
             draw_still();
         else
             insts[st.inst]->draw(&vis);

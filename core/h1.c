@@ -312,8 +312,6 @@ const char *h1_algo_name(int inst, int a) { return inst >= 0 && inst < NINST && 
 uint32_t h1_voices_active(void) { return eng_voices(); }
 int h1_silent(void) { return eng_silent(); }
 void h1_load(int pct) { eng_load(pct); }
-void h1_prof_clock(uint32_t (*now24)(void)) { eng_prof_clock(now24); }
-int h1_prof_text(char *buf, int size) { return eng_prof_text(buf, size); }
 int h1_screen(void) { return opt[OPT_SCREEN]; }
 int h1_midi_channel(void) { return opt[OPT_CHAN]; }
 int h1_volume_cap(void) { return 1000 - 100 * opt[OPT_MAXVOL]; }

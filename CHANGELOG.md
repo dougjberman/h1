@@ -50,7 +50,10 @@
   (TONE, ECHO, SPACE), the sub-bass filter, scope and level, the limiter and the conversion out. The same sound to
   the bit. The RAM for it comes from the USB audio input: the stereo master alone again, as before 0.4.0, not
   0.4.0's ten channels (the four dry stems: app/fm1.toml usb_audio_channels = 10 brings them back).
-- PERF says where the worst render's time went, as a second line (WORST ...): each stage, each instrument.
+- PERF counts, since it last spoke, the renders that ran past their time (OVER), those right after another (TWICE)
+  and the blocks the FM-1 dropped (DROPS: a crackle each). (The per-stage breakdown used to tune the above is out.)
+- The layer view no longer draws the instrument's picture behind it, which it all but covers: the picture is the
+  slowest thing on the screen (COZY's, more than the sound itself), so the view's frames come several times faster.
 - (Found, kept: a closed layer's voices get its instrument's first algorithm's gain, whatever the layer's own
   algorithm, since PART_ALGO is read off the layer's key. Fixing it changes how loops sound; left as h1 has it.)
 - tools/h1_loop_mid.py names each layer's instrument right: a part is 1 + instrument x 9 + algorithm (NALGO), not 8.

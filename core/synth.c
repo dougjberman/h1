@@ -2307,17 +2307,6 @@ static APART void stem_map(void)
             stem_of[i] = NSTEM - 1;
 }
 
-/* (dougjberman's fork) Where the worst render's time went, for PERF (h1_prof_text): the port's 24 MHz clock
- * (h1_prof_clock) read around each stage of block() and summed over a render; the render that took longest
- * since PERF last asked is kept whole. Without a clock (the host, the tests) none of it runs. The second core's
- * voices are in VOICE as the time the first waited for them. */
-enum { PF_SEQ, PF_SET, PF_VOICE, PF_MIX, PF_POST, PF_FX, NPF };
-static uint32_t (*pf_now)(void);
-static uint32_t pf_cur[NPF], pf_cur_i[NINST], pf_cur_np;
-static uint32_t pf_worst[NPF], pf_worst_i[NINST], pf_worst_np, pf_worst_t, pf_worst_v;
-void eng_prof_clock(uint32_t (*now24)(void)) { pf_now = now24; }
-#define PF_NOW() (pf_now ? pf_now() : 0u)
-
 /* Nothing below hearing goes on from here: an offset or a rumble is not a sound, but it is level, and it would lean
  * on the limiter at the end. Then the scope and the level meter. ((dougjberman's fork) from RAM: H1_RAM) */
 H1_RAM static void post_run(f32 *L, f32 *R, f32 peak)
@@ -2354,7 +2343,6 @@ static void block(f32 *L, f32 *R)
     f32 dt = (f32)CTRL * ISR, bpm, dticks, kg, peak = 0.0f;
     uint32_t imask = 0;
     int i, n, inst, lay = layers(), live;
-    uint32_t pt = PF_NOW(), pq;
 
     blkno++;
     if (lay != lay_was) {                        /* LAYERS switched: what the sequencer holds, it held the other way */
@@ -2449,9 +2437,6 @@ static void block(f32 *L, f32 *R)
      * runs again before each part, and the part in hand goes last: its numbers are what the post and
      * the next note find. A closed layer is a group of its own (key: the part, and the layer above it),
      * on its own settings. */
-    pq = PF_NOW();
-    pf_cur[PF_SEQ] += pq - pt;
-    pt = pq;
     /* (dougjberman's fork) In rounds, so the second core has work when the voices are spread over many
      * instruments: one sounding voice each over six layers on six instruments left every part one voice, and the
      * second core, which took every other voice of a part, nothing (on an FM-1: 2.9 ms of voices in a 6.6 ms
@@ -2516,7 +2501,7 @@ static void block(f32 *L, f32 *R)
             }
         }
         for (w = 0; w < maxnp; w++) {             /* ---- the rounds */
-            uint32_t mine = 0, other = 0, ps;
+            uint32_t mine = 0, other = 0;
             int nr = 0, nv = 0, k;
             for (inst = 0; inst < NINST; inst++) {
                 IRun *r = &ir[inst];
@@ -2528,11 +2513,7 @@ static void block(f32 *L, f32 *R)
                 key = parts[inst][w];
                 gl_lay = key >> 8;
                 m = gl_lay ? &lrun[(gl_lay - 1) & (NLAYER - 1)].m : &r->m;
-                ps = PF_NOW();
                 b = gl_lay ? lay_set(key & 255, gl_lay) : part_set(key);
-                pq = PF_NOW();
-                pf_cur[PF_SET] += pq - ps;
-                pf_cur_i[inst] += pq - ps;
                 lastb[inst] = b;
                 if (gl_lay) {                    /* the layer's own volume, eased (~5 ms) */
                     LRun *lr = &lrun[(gl_lay - 1) & (NLAYER - 1)];
@@ -2568,9 +2549,7 @@ static void block(f32 *L, f32 *R)
                         nv++;
                     }
                 nr++;
-                pf_cur_np++;
             }
-            ps = PF_NOW();
             if (other) {
                 int on2 = c2_run(voices_job, other);
                 voices_job(mine);
@@ -2578,16 +2557,6 @@ static void block(f32 *L, f32 *R)
                     voices_job(other);
             } else
                 voices_job(mine);
-            pq = PF_NOW();
-            pf_cur[PF_VOICE] += pq - ps;
-            for (k = 0; k < nr; k++)             /* (each instrument its share of the round, by its voices) */
-                if (nv) {
-                    int c = 0;
-                    for (i = 0; i < NVOICE; i++)
-                        c += ((mine | other) >> i & 1u) && voice_key(&voices[i]) == rc[k].key;
-                    pf_cur_i[rc[k].inst] += (pq - ps) * (uint32_t)c / (uint32_t)nv;
-                }
-            ps = pq;
             for (k = 0; k < nr; k++) {           /* the round's voices, each into its instrument's buffer */
                 const Mod *m = rc[k].m;
                 f32 lg = rc[k].lg, *ml = sb[slot[rc[k].inst]][0], *mr = sb[slot[rc[k].inst]][1];
@@ -2657,8 +2626,6 @@ static void block(f32 *L, f32 *R)
                     }
                 }
             }
-            pq = PF_NOW();
-            pf_cur[PF_MIX] += pq - ps;
         }
         for (inst = 0; inst < NINST; inst++) {   /* ---- each instrument's post, and into the mix */
             IRun *r = &ir[inst];
@@ -2672,13 +2639,8 @@ static void block(f32 *L, f32 *R)
             b = lastb[inst];
             if (inst == cur_i && !has_live[inst])
                 b = part_set(live);
-            if (def->post) {
-                uint32_t ps = PF_NOW();
+            if (def->post)
                 def->post(b, bl, br, CTRL);
-                pq = PF_NOW();
-                pf_cur[PF_POST] += pq - ps;
-                pf_cur_i[inst] += pq - ps;
-            }
             {
                 /* Into the mix at the instrument's own volume, after its post: turned down it is the same
                  * sound, quieter. The gain eases (about 10 ms) and ramps across the block, so a turn of the
@@ -2713,9 +2675,7 @@ static void block(f32 *L, f32 *R)
 
     H1_FAR(post_run)(L, R, peak);
 
-    pt = PF_NOW();
     fx_block(L, R, &st.ip[cur_i], bpm);
-    pf_cur[PF_FX] += PF_NOW() - pt;
 
     if (cue_p)
         cue_block(L, R);
@@ -2861,15 +2821,7 @@ void eng_render(int32_t *lr, uint32_t n)
 {
     static f32 L[CTRL], R[CTRL];
     static uint32_t have, pos;                   /* frames of a block not yet handed out */
-    uint32_t at = 0, run, r0 = PF_NOW();
-    if (pf_now) {
-        uint32_t k;
-        for (k = 0; k < NPF; k++)
-            pf_cur[k] = 0;
-        for (k = 0; k < NINST; k++)
-            pf_cur_i[k] = 0;
-        pf_cur_np = 0;
-    }
+    uint32_t at = 0, run;
     stem_on = stem_get && stem_get(0, &run) != 0;   /* a computer records */
     while (n) {
         uint32_t take, i;
@@ -2899,77 +2851,6 @@ void eng_render(int32_t *lr, uint32_t n)
         n -= take;
         out_fr += take;                          /* (the frames handed out: where the next buffer starts) */
     }
-    if (pf_now) {                                /* (this fork) the worst render, kept whole for PERF */
-        uint32_t t = PF_NOW() - r0, k;
-        if (t > pf_worst_t) {
-            pf_worst_t = t;
-            for (k = 0; k < NPF; k++)
-                pf_worst[k] = pf_cur[k];
-            for (k = 0; k < NINST; k++)
-                pf_worst_i[k] = pf_cur_i[k];
-            pf_worst_np = pf_cur_np;
-            pf_worst_v = (uint32_t)eng_voices();
-        }
-    }
-}
-
-/* the worst render since the last ask, as text for the screen reader, and kept afresh from now: its time, each
- * stage's, how many layer or part runs it made (eight blocks a render), the voices sounding, each instrument's */
-static char *pf_put(char *d, const char *end, const char *s) { while (*s && d < end) *d++ = *s++; *d = 0; return d; }
-static char *pf_num(char *d, const char *end, uint32_t v)
-{
-    char w[12];
-    int m = 0;
-    do
-        w[m++] = (char)('0' + v % 10u);
-    while ((v /= 10u) != 0u && m < 11);
-    while (m && d < end)
-        *d++ = w[--m];
-    *d = 0;
-    return d;
-}
-static char *pf_ms(char *d, const char *end, uint32_t ticks)          /* ticks of 24 MHz, as ms to a tenth */
-{
-    uint32_t t = (ticks + 1200u) / 2400u;
-    d = pf_num(d, end, t / 10u);
-    if (d < end)
-        *d++ = '.';
-    return pf_num(d, end, t % 10u);
-}
-int eng_prof_text(char *buf, int size)
-{
-    static const char *const NM[NPF] = {" SEQ ", ". SET ", ". VOICES ", ". MIX ", ". POST ", ". FX "};
-    char *d = buf, *end = buf + size - 1;
-    uint32_t k, sum = 0;
-    if (!pf_now || size < 8)
-        return 0;
-    d = pf_put(d, end, "WORST ");
-    d = pf_ms(d, end, pf_worst_t);
-    d = pf_put(d, end, " MS.");
-    for (k = 0; k < NPF; k++) {
-        d = pf_put(d, end, NM[k]);
-        d = pf_ms(d, end, pf_worst[k]);
-        sum += pf_worst[k];
-    }
-    d = pf_put(d, end, ". OTHER ");
-    d = pf_ms(d, end, pf_worst_t > sum ? pf_worst_t - sum : 0u);
-    d = pf_put(d, end, ". RUNS ");
-    d = pf_num(d, end, pf_worst_np);
-    d = pf_put(d, end, ". VOICES SOUNDING ");
-    d = pf_num(d, end, pf_worst_v);
-    for (k = 0; k < NINST; k++)
-        if (pf_worst_i[k] >= 2400u) {            /* (0.1 ms or more) */
-            d = pf_put(d, end, ". ");
-            d = pf_put(d, end, insts[k]->name);
-            d = pf_put(d, end, " ");
-            d = pf_ms(d, end, pf_worst_i[k]);
-        }
-    pf_worst_t = pf_worst_np = pf_worst_v = 0;   /* (afresh: the next render is the worst so far) */
-    for (k = 0; k < NPF; k++)
-        pf_worst[k] = 0;
-    for (k = 0; k < NINST; k++)
-        pf_worst_i[k] = 0;
-    return (int)(d - buf);
 }
 
 SMALL void eng_init(uint32_t sample_rate)
