@@ -163,11 +163,13 @@ typedef struct H1State {
     uint8_t step_lay[NSTEP][NSNOTE];    /* each step note's layer, 0 = none (it follows its part as it is now) */
     Layer layer[NLAYER];
     uint8_t pad9[3];             /* (the padding h1's own version 9 ends with: its last bytes, saved as zero) */
-    uint8_t fork[8];             /* (dougjberman's fork) the MIDI OUT and MIDI IN pages, one setting a byte (FK_*), 0 as
-                                  * h1 is without them. After all of h1's own: h1's version 9 is H1_VERSION_9_SIZE bytes,
-                                  * and one is taken as it is with these at 0 (h1_state_load). */
+    uint8_t fork[12];            /* (dougjberman's fork) the MIDI OUT and MIDI IN pages, one setting a byte (FK_*), 0 as
+                                  * h1 is without them, then spare. After all of h1's own: h1's version 9 is
+                                  * H1_VERSION_9_SIZE bytes, and one is taken as it is with these at 0; the fork's own
+                                  * before SNAP had 8, MIDI IN's CLOCK and START apart (h1_state_load). */
 } H1State;
 #define H1_VERSION_9_SIZE ((uint32_t)offsetof(H1State, fork))
+#define H1_FORK8_SIZE (H1_VERSION_9_SIZE + 8u)
 
 /* the four home knobs of an instrument's algorithm, and of the algorithm it is on */
 #define KNOBS(inst, algo) (st.knob[inst][(uint32_t)(algo) < NALGO ? (uint32_t)(algo) : 0u])
@@ -279,9 +281,12 @@ void opt_pack(void);
 /* (dougjberman's fork) The MIDI OUT and MIDI IN pages, after MIDI: st.fork[FK_*], each 0 as h1 is without them.
  * MIDI OUT: SEND what goes out (MS_*), CC the knobs out as CC 20-23 (0 on, 1 off), CLOCK MIDI clock out (MC_*),
  * THRU an incoming clock, Start, Continue and Stop passed on (app.c).
- * MIDI IN: CLOCK follow an incoming clock, START follow its Start, Stop and Continue, NOTES the channel notes and
- * controllers are taken on (MN_*), CC controllers taken (0 on, 1 off; never a hush, CC 120 and 123). */
-enum { FK_SEND, FK_CCOUT, FK_CLOCK, FK_THRU, FK_FOLLOW, FK_START, FK_NOTES, FK_CCIN, NFK };
+ * MIDI IN: CLOCK an incoming clock followed (bit 0) and its Start, Stop and Continue (bit 1): OFF, FOLLOW, START,
+ * BOTH; NOTES the channel notes and controllers are taken on (MN_*); SNAP notes in to KEYS' scale (h1_midi), as the
+ * panel's keys are; CC controllers taken (0 on, 1 off; never a hush, CC 120 and 123). */
+enum { FK_SEND, FK_CCOUT, FK_CLOCK, FK_THRU, FK_CLKIN, FK_NOTES, FK_SNAP, FK_CCIN, NFK };
+#define FK_FOLLOW_ON ((st.fork[FK_CLKIN] & 1u) != 0u)   /* MIDI IN CLOCK: FOLLOW or BOTH */
+#define FK_START_ON ((st.fork[FK_CLKIN] & 2u) != 0u)    /* START or BOTH */
 enum { MS_ALL, MS_LIVE, MS_OFF };
 enum { MC_OFF, MC_CLOCK, MC_START };
 enum { MN_CHAN, MN_ALL, MN_CH1, MN_OFF = MN_CH1 + 16 };   /* NOTES: as MIDI's CHAN, every channel, 1..16, none */

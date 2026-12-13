@@ -177,8 +177,7 @@ SMALL static void fork_from_030(void)
         return;
     st.fork[FK_SEND] = r[1];
     st.fork[FK_CLOCK] = r[2];
-    st.fork[FK_FOLLOW] = in & 1u;
-    st.fork[FK_START] = in >> 1 & 1u;
+    st.fork[FK_CLKIN] = in & 3u;                 /* (bit 0 CLOCK, 1 START: as they were kept) */
     st.fork[FK_THRU] = in >> 2 & 1u;
     st.fork[FK_NOTES] = (uint8_t)(!notes ? MN_ALL : notes > 16u ? MN_OFF : MN_CH1 + notes - 1u);
     r[0] = (uint8_t)(r[0] + 1u);
@@ -194,7 +193,7 @@ SMALL int h1_state_load(const void *blob, uint32_t size)
     int i, j, pg, a, had;
     if (!blob)
         return -1;
-    was = size == sizeof st || size == H1_VERSION_9_SIZE ? H1_VERSION : size == H1_VERSION_8_SIZE ? 8u : size == H1_VERSION_6_SIZE ? 6u
+    was = size == sizeof st || size == H1_FORK8_SIZE || size == H1_VERSION_9_SIZE ? H1_VERSION : size == H1_VERSION_8_SIZE ? 8u : size == H1_VERSION_6_SIZE ? 6u
         : size == H1_VERSION_5_SIZE ? 5u : size == H1_VERSION_4_SIZE ? 4u : 0u;
     if (!was)
         return -1;
@@ -203,11 +202,18 @@ SMALL int h1_state_load(const void *blob, uint32_t size)
     if (magic != H1_MAGIC || b[offsetof(H1State, version)] != was)
         return -1;                               /* (refused: nothing has been touched) */
     if (was == H1_VERSION) {
-        for (n = 0; n < NFK; n++)
+        for (n = 0; n < sizeof st.fork; n++)
             st.fork[n] = 0;
         bytes(d, b, size);                       /* (h1's own version 9 has no fork[]: its settings as h1 is without them) */
         if (size == H1_VERSION_9_SIZE)
             fork_from_030();
+        else if (size == H1_FORK8_SIZE) {        /* (the fork's before SNAP: MIDI IN CLOCK, START, NOTES, CC) */
+            uint8_t *f = st.fork;
+            f[FK_CLKIN] = (uint8_t)((f[4] ? 1u : 0u) | (f[5] ? 2u : 0u));
+            f[FK_CCIN] = f[7];
+            f[FK_NOTES] = f[6];
+            f[FK_SNAP] = 0;
+        }
         had = st.ninst < NINST ? st.ninst : NINST;
     } else {
         /* An older state, of fourteen instruments of eight algorithms: each of its tables goes to the start

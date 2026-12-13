@@ -254,7 +254,7 @@ int main(void)
     /* ---- the state ---- */
     p = (const uint8_t *)h1_state(&size);
     memcpy(blob, p, size);
-    CHECK(size == H1_VERSION_9_SIZE + NFK && H1_VERSION_9_SIZE == 3344u, "h1's 3344 bytes, then the fork's");
+    CHECK(size == H1_VERSION_9_SIZE + sizeof st.fork && H1_VERSION_9_SIZE == 3344u, "h1's 3344 bytes, then the fork's");
     h1_init(44100);
     CHECK(FK(SEND) == 0 && FK(CCOUT) == 0 && FK(CLOCK) == 0 && FK(THRU) == 0, "a new h1: SEND ALL, CC ON, CLOCK OFF, THRU OFF");
     CHECK(h1_state_load(blob, size) == 0, "the state loads");
@@ -277,7 +277,7 @@ int main(void)
     blob[offsetof(H1State, seq) + 7] = (uint8_t)(1u | 2u | 4u | 7u << 3);
     h1_init(44100);
     CHECK(h1_state_load(blob, H1_VERSION_9_SIZE) == 0, "a state from this fork on 0.3.0 loads");
-    CHECK(FK(SEND) == MS_LIVE && FK(CLOCK) == MC_START && FK(FOLLOW) && FK(START) && FK(THRU) && FK(NOTES) == MN_CH1 + 6,
+    CHECK(FK(SEND) == MS_LIVE && FK(CLOCK) == MC_START && FK(CLKIN) == 3 && FK(THRU) && FK(NOTES) == MN_CH1 + 6,
           "its MIDI and MIDI IN pages come over");
     CHECK(opt[OPT_CHAN] == 3 && opt[OPT_BEND] == 0 && opt[OPT_MAXVOL] == 0 && opt[OPT_TRANS] == TRANS_MID && st.seq[7] == 0,
           "its channel as CHAN, and h1's own settings there as h1 starts them");

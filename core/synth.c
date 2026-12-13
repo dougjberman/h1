@@ -256,7 +256,7 @@ static void pulse(f32 at)
 static void clock_transport(void)
 {
     int run;
-    if (!eng_midi_fn || FK(CLOCK) != MC_START || FK(FOLLOW))
+    if (!eng_midi_fn || FK(CLOCK) != MC_START || FK_FOLLOW_ON)
         return;
     run = transport_running();
     if (run == clk_run)
@@ -272,7 +272,7 @@ static void clock_transport(void)
 }
 static void clock_tick(f32 dticks)
 {
-    int mode = FK(CLOCK) <= MC_START && !FK(FOLLOW) ? FK(CLOCK) : MC_OFF;   /* (following a clock: none of h1's own;
+    int mode = FK(CLOCK) <= MC_START && !FK_FOLLOW_ON ? FK(CLOCK) : MC_OFF;   /* (following a clock: none of h1's own;
                                                   * THRU passes the one it follows) */
     if (mode == MC_OFF || !eng_midi_fn) {
         if (clk_run && eng_midi_fn)
@@ -1754,18 +1754,18 @@ static void ext_event(int what, f32 age)
     uint32_t t = ext_fr_blk - (uint32_t)(age * SR + 0.5f);   /* when it landed, frames */
     f32 rate;
     if (what != EXT_CLOCK) {
-        if (!FK(START))
+        if (!FK_START_ON)
             return;
         if (what == EXT_STOP) {
             ext_start_due = 0;
             transport_stop();
-        } else if (FK(FOLLOW))
+        } else if (FK_FOLLOW_ON)
             ext_start_due = 1;                   /* on the next clock, which is beat one */
         else
             transport_start();                   /* (not following the clock: at once) */
         return;
     }
-    if (!FK(FOLLOW))
+    if (!FK_FOLLOW_ON)
         return;
     if (ext_bpm_v < 20.0f)
         ext_bpm_v = (f32)iclamp(st.glo[0], 40, 240);

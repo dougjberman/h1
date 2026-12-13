@@ -207,9 +207,9 @@ wobble in pitch.
 
 | Knob | Setting | Values | What it does |
 |------|---------|--------|--------------|
-| 1 | CLOCK | OFF, FOLLOW | Follow an incoming MIDI clock's tempo (GLOBAL's own tempo is left as it is). Half a second without one and h1 is on its own tempo again. While following, h1 sends no clock of its own |
-| 2 | START | OFF, ON | Follow Start, Continue and Stop: the loop or the steps start on the next clock, which is beat one |
-| 3 | NOTES | CHAN, ALL, 1–16, OFF | The channel notes and controllers are taken on. CHAN: as the MIDI page's CHAN. ALL: every channel, whatever CHAN is. 1–16: that one only (so h1 can listen on one channel and send on another). OFF: none (the clock still) |
+| 1 | CLOCK | OFF, FOLLOW, START, BOTH | FOLLOW: follow an incoming MIDI clock's tempo (GLOBAL's own tempo is left as it is); half a second without one and h1 is on its own tempo again; while following, h1 sends no clock of its own. START: follow Start, Continue and Stop (the loop or the steps start at once). BOTH: the two, the loop or the steps starting on the next clock, which is beat one |
+| 2 | NOTES | CHAN, ALL, 1–16, OFF | The channel notes and controllers are taken on. CHAN: as the MIDI page's CHAN. ALL: every channel, whatever CHAN is. 1–16: that one only (so h1 can listen on one channel and send on another). OFF: none (the clock still) |
+| 3 | SNAP | OFF, ON | Incoming notes go to the KEYS page's ROOT and SCALE, as the panel's keys do: an out-of-key note plays the scale's note below it. Its note-off lets go of the note it became, even if ROOT or SCALE changed meanwhile. The PLAY page's TRANSP stays the panel's alone |
 | 4 | CC | ON, OFF | Incoming controllers (the knobs' CC 20 to 23, the mod wheel, the pedal). A CC 123 still stops every note |
 
 The page's bottom line says what the clock in is doing: `FOLLOWING 120.0 BPM`, `NO CLOCK COMING IN`.
@@ -219,7 +219,7 @@ The page's bottom line says what the clock in is doing: `FOLLOWING 120.0 BPM`, `
 - **h1 as the master** (pedals following it): MIDI OUT CLOCK ON (or +START), SEND OFF if they only want the
   clock, CC OFF; MIDI IN CLOCK OFF. With OCT− and OCT+ held, the USB port is a host: a USB-MIDI interface
   plugged in (through a powered hub) gets the clock and sends it on its DIN out.
-- **h1 following a drum machine** (a room's master clock, into the TRS jack): MIDI IN CLOCK FOLLOW, START ON if
+- **h1 following a drum machine** (a room's master clock, into the TRS jack): MIDI IN CLOCK FOLLOW, or BOTH if
   you want its Start and Stop, NOTES on h1's channel or OFF so other gear's notes don't play it.
 
 The settings are kept after h1's own in the saved state, so h1 0.4.0's own state loads as it is (these

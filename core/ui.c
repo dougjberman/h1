@@ -58,7 +58,7 @@ static const char *const O_KEYVEL[] = {"127", "112", "96", "80", "64", "48", "32
 /* (dougjberman's fork) MIDI OUT and MIDI IN */
 static const char *const O_SEND[] = {"ALL", "LIVE", "OFF"};          /* MS_* */
 static const char *const O_CLOCK[] = {"OFF", "ON", "+START"};        /* MC_* */
-static const char *const O_FOLLOW[] = {"OFF", "FOLLOW"};
+static const char *const O_CLKIN[] = {"OFF", "FOLLOW", "START", "BOTH"};
 static const char *const O_NOTES_IN[] = {"CHAN", "ALL", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16", "OFF"};   /* MN_* */
 
@@ -87,8 +87,8 @@ const PageDef pages[NPAGE] = {
      * channel notes and controllers are taken on, and the controllers at all */
     {"MIDI OUT", {{"SEND", PK_ENUM, 2, 0, 0, O_SEND}, {"CC", PK_ENUM, 1, 0, 0, O_ONOFF_R},
                   {"CLOCK", PK_ENUM, 2, 0, 0, O_CLOCK}, {"THRU", PK_ENUM, 1, 0, 0, O_ONOFF}}},
-    {"MIDI IN", {{"CLOCK", PK_ENUM, 1, 0, 0, O_FOLLOW}, {"START", PK_ENUM, 1, 0, 0, O_ONOFF},
-                 {"NOTES", PK_ENUM, MN_OFF, 0, 0, O_NOTES_IN}, {"CC", PK_ENUM, 1, 0, 0, O_ONOFF_R}}},
+    {"MIDI IN", {{"CLOCK", PK_ENUM, 3, 0, 0, O_CLKIN}, {"NOTES", PK_ENUM, MN_OFF, 0, 0, O_NOTES_IN},
+                 {"SNAP", PK_ENUM, 1, 0, 0, O_ONOFF}, {"CC", PK_ENUM, 1, 0, 0, O_ONOFF_R}}},
     {"SETUP", {{"ANIM", PK_ENUM, 1, 0, 0, O_ONOFF_R}, {"EGGS", PK_ENUM, 1, 0, 0, O_ONOFF_R},
                {"SCREEN", PK_ENUM, 2, 0, 0, O_SCREEN}, {"LEDS", PK_ENUM, 2, 0, 0, O_LEDS}}},
     /* 0.4.0: FX for every instrument at once, a cap on the volume, the panel keys' velocity, a transpose */
@@ -122,7 +122,7 @@ uint8_t *page_value(int pg, int i)
     case PG_SETUP: return &opt[4 + i];
     case PG_PLAY: return &opt[8 + i];
     case PG_MOUT: return &st.fork[FK_SEND + i];
-    case PG_MIN: return &st.fork[FK_FOLLOW + i];
+    case PG_MIN: return &st.fork[FK_CLKIN + i];
     default: return &KNOBS_NOW(st.inst)[i];
     }
 }
@@ -638,6 +638,46 @@ static int midi_chan_ok(uint8_t status)
     return n == MN_ALL || ch == n - MN_CH1;      /* (MN_OFF: none is) */
 }
 
+/* (dougjberman's fork) MIDI IN's SNAP: notes in go to the KEYS page's scale as the panel's keys do (down to the
+ * nearest note of it; PLAY's TRANSP is the panel's alone). Each note in remembers what it became (snap_to: bit 7
+ * while it is held), so its note-off releases that note even if ROOT or SCALE changed meanwhile (a second note-on
+ * without a note-off between plays it again, as without SNAP); two notes in that become one (C and C# to C) are counted
+ * (snap_held), the first's velocity heard and only the last let go releasing it. A hush forgets them all. */
+static uint8_t snap_to[128], snap_held[128];
+static void snap_forget(void)
+{
+    int k;
+    for (k = 0; k < 128; k++)
+        snap_to[k] = snap_held[k] = 0;
+}
+static void midi_note(int on, int k, int vel)
+{
+    int n;
+    if (on) {
+        if (snap_to[k] & 0x80u)                  /* (held already, a note-on without a note-off between: let go and
+                                                  * played again, so nothing stale can keep a later note from sounding) */
+            midi_note(0, k, 0);
+        n = k;
+        if (FK(SNAP)) {
+            n = scale_snap(k);
+            if (n < 0)
+                n += 12;
+        }
+        snap_to[k] = (uint8_t)(0x80u | (unsigned)n);
+        if (snap_held[n]++ == 0)
+            eng_post_note(1, n, vel, 1);
+    } else {
+        if (!(snap_to[k] & 0x80u)) {             /* (not taken on by this: let it go as it is, as before SNAP) */
+            eng_post_note(0, k, 0, 1);
+            return;
+        }
+        n = snap_to[k] & 127;
+        snap_to[k] = 0;
+        if (snap_held[n] && --snap_held[n] == 0)
+            eng_post_note(0, n, 0, 1);
+    }
+}
+
 SMALL void h1_midi(uint8_t status, uint8_t d1, uint8_t d2)
 {
     uint8_t type = status & 0xF0u;
@@ -665,11 +705,13 @@ SMALL void h1_midi(uint8_t status, uint8_t d1, uint8_t d2)
         return;
     }
     if (type == 0x90u && d2)
-        eng_post_note(1, d1 & 127, d2 & 127, 1);             /* with its velocity */
+        midi_note(1, d1 & 127, d2 & 127);                    /* with its velocity (MIDI IN's SNAP: to the scale) */
     else if (type == 0x80u || type == 0x90u)
-        eng_post_note(0, d1 & 127, 0, 1);
-    else if (type == 0xB0u && d1 == 123)
+        midi_note(0, d1 & 127, 0);
+    else if (type == 0xB0u && d1 == 123) {
+        snap_forget();
         eng_post(EV_PANIC, 1);                               /* (1: it came in over MIDI, and is not sent back) */
+    }
     else if (type == 0xB0u && d1 >= 20 && d1 <= 23) {      /* CC 20-23: the four knobs */
         KNOBS_NOW(st.inst)[d1 - 20] = (uint8_t)(((d2 & 127) * 100 + 63) / 127);
         knob_touch[d1 - 20] = 0.0f;
@@ -997,6 +1039,7 @@ static APART void holds(void)
     }
     if ((btn_held & (1u << H1_BTN_HOME)) && !btn_fired[H1_BTN_HOME] && now - btn_ms[H1_BTN_HOME] > 700u) {
         btn_fired[H1_BTN_HOME] = 1;
+        snap_forget();
         eng_post(EV_PANIC, 0);
         toast("HUSH", 0, 0, 0, -1);
     }
@@ -1480,7 +1523,7 @@ static void draw_page(void)
     }
     if (page == PG_MIN) {                        /* (this fork) what the clock in is doing */
         f32 b = eng_ext_bpm();
-        if (!FK(FOLLOW))
+        if (!FK_FOLLOW_ON)
             put_s(buf, "NOT FOLLOWING A CLOCK");
         else if (b <= 0.0f)
             put_s(buf, "NO CLOCK COMING IN");

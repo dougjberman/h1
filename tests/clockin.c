@@ -145,7 +145,7 @@ int main(void)
     /* ---- FOLLOW ---- */
     midi_in_page();
     h1_control_set(H1_ENC_K1, 1);
-    CHECK(FK(FOLLOW) == 1, "CLOCK FOLLOW, kept in st.fork");
+    CHECK(FK_FOLLOW_ON == 1, "CLOCK FOLLOW, kept in st.fork");
     tap(H1_BTN_HOME);
     st.glo[0] = 90;
     clk_t = frames;
@@ -172,7 +172,7 @@ int main(void)
 
     /* ---- START: the steps from the top on the next clock, each on its clock ---- */
     midi_in_page();
-    h1_control_set(H1_ENC_K2, 1);
+    h1_control_set(H1_ENC_K1, 3);                 /* CLOCK BOTH: followed, and its Start */
     tap(H1_BTN_HOME);
     st.seq[0] = SEQ_STEP;                         /* a pattern of sixteen sixteenths, a note on each */
     st.seq[1] = 0;
@@ -211,7 +211,7 @@ int main(void)
     clocks(127.0, 1.0, 0, 1, 0);
     CHECK(count(0x90) == a, "Stop: the steps stop");
     midi_in_page();
-    h1_control_set(H1_ENC_K2, 0);
+    h1_control_set(H1_ENC_K1, 1);                 /* FOLLOW alone */
     tap(H1_BTN_HOME);
     rt(0xFA);
     clocks(127.0, 1.0, 0, 1, 0);
@@ -228,7 +228,7 @@ int main(void)
     h1_midi_at(0x80, 60, 0, 0);
     go(400);
     midi_in_page();
-    h1_control_set(H1_ENC_K3, MN_OFF);
+    h1_control_set(H1_ENC_K2, MN_OFF);
     tap(H1_BTN_HOME);
     b = h1_voices_active();
     h1_midi_at(0x90, 62, 100, 0);
@@ -237,7 +237,7 @@ int main(void)
     CHECK(h1_voices_active() == b, "NOTES OFF: no note plays");
     h1_midi_at(0x80, 62, 0, 0);
     midi_in_page();
-    h1_control_set(H1_ENC_K3, MN_CH1 + 2);        /* channel 3 */
+    h1_control_set(H1_ENC_K2, MN_CH1 + 2);        /* channel 3 */
     tap(H1_BTN_HOME);
     h1_midi_at(0x90, 64, 100, 0);
     go(50);
@@ -257,7 +257,7 @@ int main(void)
     h1_midi_at(0x82, 66, 0, 0);
     go(400);
     midi_in_page();
-    h1_control_set(H1_ENC_K3, MN_CHAN);
+    h1_control_set(H1_ENC_K2, MN_CHAN);
     tap(H1_BTN_HOME);
     h1_midi_at(0x92, 67, 100, 0);
     go(50);
@@ -269,7 +269,7 @@ int main(void)
     h1_midi_at(0x84, 68, 0, 0);
     go(400);
     midi_in_page();
-    h1_control_set(H1_ENC_K3, MN_ALL);
+    h1_control_set(H1_ENC_K2, MN_ALL);
     tap(H1_BTN_HOME);
     h1_midi_at(0x9B, 69, 100, 0);
     go(50);
@@ -313,17 +313,17 @@ int main(void)
     h1_init(44100);
     for (i = n = 0; i < NFK; i++)
         n += st.fork[i];
-    CHECK(n == 0 && !FK(FOLLOW) && !FK(THRU) && FK(NOTES) == MN_CHAN, "a new h1: nothing followed, notes as CHAN says");
+    CHECK(n == 0 && !FK_FOLLOW_ON && !FK(THRU) && FK(NOTES) == MN_CHAN, "a new h1: nothing followed, notes as CHAN says");
     CHECK(size == sizeof(H1State) && h1_state_load(blob, size) == 0, "the state loads");
-    CHECK(FK(FOLLOW) && !FK(START) && FK(NOTES) == MN_ALL && FK(THRU) && opt[OPT_CHAN] == 5, "with the pages as they were");
-    CHECK(*page_value(PG_MIN, 0) == 1 && *page_value(PG_MIN, 2) == MN_ALL && *page_value(PG_MOUT, 3) == 1,
+    CHECK(FK_FOLLOW_ON && !FK_START_ON && FK(NOTES) == MN_ALL && FK(THRU) && opt[OPT_CHAN] == 5, "with the pages as they were");
+    CHECK(*page_value(PG_MIN, 0) == 1 && *page_value(PG_MIN, 1) == MN_ALL && *page_value(PG_MOUT, 3) == 1,
           "and the pages show it");
     blob[offsetof(H1State, fork) + FK_NOTES] = 0xFF;    /* past the end */
-    blob[offsetof(H1State, fork) + FK_FOLLOW] = 7;
+    blob[offsetof(H1State, fork) + FK_CLKIN] = 7;
     h1_init(44100);
-    CHECK(h1_state_load(blob, size) == 0 && FK(NOTES) <= MN_OFF && FK(FOLLOW) <= 1, "any byte there loads clamped");
+    CHECK(h1_state_load(blob, size) == 0 && FK(NOTES) <= MN_OFF && FK(CLKIN) <= 3, "any byte there loads clamped");
     h1_init(44100);
-    CHECK(h1_state_load(blob, H1_VERSION_9_SIZE) == 0 && FK(FOLLOW) == 0 && FK(NOTES) == MN_CHAN && opt[OPT_CHAN] == 5,
+    CHECK(h1_state_load(blob, H1_VERSION_9_SIZE) == 0 && FK_FOLLOW_ON == 0 && FK(NOTES) == MN_CHAN && opt[OPT_CHAN] == 5,
           "h1's own state, without the fork's bytes: h1's MIDI as it was, its own settings kept");
 
     printf("clockin: %d checks, %d failed\n", checks, fails);

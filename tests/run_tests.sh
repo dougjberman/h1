@@ -75,6 +75,10 @@ ASAN_OPTIONS=detect_leaks=0 build/h1arppat
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/steal.c -o build/h1steal -lm
 ASAN_OPTIONS=detect_leaks=0 build/h1steal
+# (this fork) MIDI IN's SNAP: notes in to the KEYS page's scale
+"${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
+    core/*.c tests/snap.c -o build/h1snap -lm
+ASAN_OPTIONS=detect_leaks=0 build/h1snap
 # (this fork) the layer view pinned with a second of PLAY: the keys and SELECT with PLAY up, HOME puts it away
 "${CC:-cc}" -std=c99 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -w \
     core/*.c tests/layview.c -o build/h1layview -lm

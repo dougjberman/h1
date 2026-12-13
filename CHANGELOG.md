@@ -51,6 +51,11 @@
   (TONE, ECHO, SPACE), the sub-bass filter, scope and level, the limiter and the conversion out. The same sound to
   the bit. The RAM for it comes from the USB audio input: the stereo master alone again, as before 0.4.0, not
   0.4.0's ten channels (the four dry stems: app/fm1.toml usb_audio_channels = 10 brings them back).
+- MIDI IN's SNAP: notes coming in go to the KEYS page's ROOT and SCALE, as the panel's keys do (down to the scale's
+  note below), so a controller can't play out of key. A note-off lets go of the note its note-on became, even with ROOT
+  or SCALE changed meanwhile; two notes in that become one sound once and stop with the last let go (tests/snap.c).
+  To make room, MIDI IN's CLOCK and START are one knob: CLOCK OFF, FOLLOW, START, BOTH; a saved state from before
+  comes over as it was.
 - PERF counts, since it last spoke, the renders that ran past their time (OVER), those right after another (TWICE)
   and the blocks the FM-1 dropped (DROPS: a crackle each). (The per-stage breakdown used to tune the above is out.)
 - The layer view no longer draws the instrument's picture behind it, which it all but covers: the picture is the
